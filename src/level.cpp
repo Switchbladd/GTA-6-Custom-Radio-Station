@@ -250,6 +250,19 @@ void level_start(LogFn log, const std::wstring& data_dir, const LevelConfig& cfg
     g_thread = std::thread(worker, std::move(files));
 }
 
+void level_add_files(const std::vector<std::wstring>& files)
+{
+    if (!g_running) return;
+    for (const std::wstring& f : files) {
+        TrackTags t;
+        if (FILE* fp = _wfopen(f.c_str(), L"rb")) { read_tags(fp, t); fclose(fp); }
+        if (!std::isnan(t.rg_track) || (g_cfg.album && !std::isnan(t.rg_album))) continue;   // has ReplayGain
+        const std::string key = level_key_file(f);
+        std::lock_guard<std::mutex> lk(g_mu);
+        if (!cached(key)) queue(key, false);
+    }
+}
+
 void level_stop()
 {
     g_stop = true;

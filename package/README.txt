@@ -85,7 +85,7 @@ GTA VI folder (the one with the game's .rpf files), not in your runner folder. T
 
 For example, with the game in D:\Games\GTA 6, the music folder is
 D:\Games\GTA 6\vicemods\plugins\vicemods\vise-menu\vise\plugins\gta6-custom-radio\music\
-Restart the game after adding music or links. Everywhere this README says plugins\gta6-custom-radio\,
+Music and YouTube links can also be added while the game runs (see below). Everywhere this README says plugins\gta6-custom-radio\,
 ViceMods users use this folder instead.
 
 HOW TO USE
@@ -188,7 +188,9 @@ Your music
 Custom plays the music files in plugins\gta6-custom-radio\music\ (MP3, FLAC, WAV, OGG, MP4, M4A,
 AAC). MP4 videos work too: Custom plays their sound. MP4, M4A and AAC are decoded by Windows itself
 (on Windows "N" editions that needs Microsoft's free Media Feature Pack).
-Sub-folders are scanned too. Restart the game after adding music, because the folder is read at startup.
+Sub-folders are scanned too. Songs you add or delete while the game runs are picked up a few seconds
+later, no restart needed: new songs join the shuffle among the ones not played yet. That works with an
+empty folder too: Local Music shows up as a source once it has songs.
 
 Song names come from the files' own tags (ID3 in MP3, Vorbis comments in FLAC and OGG, INFO or ID3
 in WAV, iTunes-style tags in MP4 and M4A) and show as "Artist - Title". A file without tags shows its file name instead. The song
@@ -204,6 +206,14 @@ YouTube and YouTube Music
    YouTube Music. You can put a name before a link:
    Chill Mix=https://music.youtube.com/playlist?list=...
 3. Restart the game. Each link becomes a music source on Custom.
+
+Or add a link while you play: copy it in your browser (Ctrl+C), go back to the game and press
+Insert (key_add_youtube; set pad_add_youtube for a controller button). A message above the song
+bar shows how it goes; once the link is read it's a new music source on Custom, named after the
+playlist or video, and it's saved to youtube.txt for next time. Links that don't work aren't saved.
+A song that hasn't been downloaded before takes about 10 seconds to start (YouTube makes every
+download wait a few seconds), so Custom downloads songs ahead: the one after the song playing, and
+the first song of a link as soon as you add it.
 
 The first time, the mod downloads the free tools it needs to play YouTube (about 150 MB, once)
 into plugins\gta6-custom-radio\tools: yt-dlp (github.com/yt-dlp/yt-dlp), deno
@@ -547,6 +557,7 @@ a letter or digit, [ ] - = ,, or a key code like 0x77. Leave empty to turn a key
   key_vol_up       ]         Volume up
   key_vol_down     [         Volume down
   key_shuffle      (empty)   Shuffle on / off
+  key_add_youtube  INSERT    Add the YouTube link you copied as a music source
   key_toggle       F8        Custom on / off (mainly for hotkey mode)
 
 Controller (Xbox and PlayStation)
@@ -564,6 +575,7 @@ Examples: RB+A, R1+CROSS. Leave empty to turn a button combo off.
   pad_vol_up       (empty)   Volume up
   pad_vol_down     (empty)   Volume down
   pad_shuffle      (empty)   Shuffle on / off
+  pad_add_youtube  (empty)   Add the YouTube link you copied as a music source
   pad_toggle       (empty)   Custom on / off (mainly for hotkey mode)
 
 FILES THE MOD WRITES

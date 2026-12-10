@@ -21,7 +21,8 @@ struct OverlayState {
     unsigned long long vol_ms = 0; // GetTickCount64() of the last change (0 = never)
     float  vol_hold_s = 2.0f;      // fully visible this long, then fades out
     float  vol_h = 0.085f;         // bar height, fraction of the window height
-    // Music source name, shown for a few seconds after switching (Local Music / a YouTube link).
+    // Shown for a few seconds above the song bar: "Source: <name>" after switching music source, or a
+    // short message (e.g. a YouTube link added in game).
     std::string source;
     unsigned long long source_ms = 0;
     // Controls box (bottom left) while the radio wheel is open: title and (action, buttons) rows.

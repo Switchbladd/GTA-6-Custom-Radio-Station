@@ -55,10 +55,17 @@ public:
     void set_shuffle(bool on);
     void heartbeat();                 // called every game tick; audio pauses if ticks stop (game paused)
     void set_tracks(int station, std::vector<YtTrack> tracks);   // a YouTube station's songs (any thread)
+    // A new list of local music files (any thread): new songs join the play order at random places among
+    // the ones not played yet, removed ones drop out, the song playing goes on.
+    void set_files(std::vector<std::wstring> files);
 
     int          volume() const { return volume_.load(); }
     int          station_index() const { return station_.load(); }
-    size_t       station_count() const { return stations_.size(); }
+    size_t       station_count() const { return (size_t)count(); }
+    // Adds a music source while running (any thread; e.g. a YouTube link added in game). Returns its
+    // index, or -1 when the list is full (kMaxStations).
+    int          add_station(Station s);
+    static constexpr int kMaxStations = 64;
     std::wstring station_name(int i) const;
 
     // Now playing, from the file's tags (or the file name / stream title).
@@ -75,8 +82,16 @@ private:
     std::atomic<unsigned> title_seq_{0};
 
     LogFn log_ = nullptr;
+    // Room for kMaxStations is reserved at start, so adding one never moves the others: readers on
+    // other threads use count() and the entries below it, which never change once counted.
     std::vector<Station> stations_;
-    std::vector<std::wstring> files_;
+    std::atomic<int> nst_{0};
+    std::mutex add_mu_;
+    int count() const { return nst_.load(std::memory_order_acquire); }
+    std::vector<std::wstring> files_;        // worker thread only (after start)
+    std::mutex files_mu_;
+    std::vector<std::wstring> new_files_;    // from set_files, picked up by the worker
+    std::atomic<bool> files_new_{false};
     std::mutex yt_mu_;
     std::vector<std::vector<YtTrack>> yt_;   // per station
     std::vector<int> yt_state_;              // 0 = still loading, 1 = loaded, 2 = failed / empty
