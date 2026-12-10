@@ -53,6 +53,11 @@ public:
     void set_spatial(const SpatialParams& p) { std::lock_guard<std::mutex> lk(spatial_mx_); spatial_ = p; }
     void seek_by(int ms);             // scrub the current song (local files); negative = back
     void set_shuffle(bool on);
+    // Radio clock: while Custom isn't heard but the game runs on (another station, out of the car,
+    // radio off), its music "keeps playing"; coming back skips ahead by that time, across songs.
+    void set_radio_clock(bool on) { clock_on_ = on; }
+    // false while the time shouldn't count: paused by you, the pause menu, the game in the background.
+    void set_clock_running(bool on) { clock_running_ = on; }
     void heartbeat();                 // called every game tick; audio pauses if ticks stop (game paused)
     void set_tracks(int station, std::vector<YtTrack> tracks);   // a YouTube station's songs (any thread)
 
@@ -81,6 +86,8 @@ private:
     std::vector<std::vector<YtTrack>> yt_;   // per station
     std::vector<int> yt_state_;              // 0 = still loading, 1 = loaded, 2 = failed / empty
     std::atomic<bool> shuffle_{true};
+    std::atomic<bool> clock_on_{false};
+    std::atomic<bool> clock_running_{false};
     std::atomic<bool> reshuffle_req_{false};
 
     std::thread thread_;

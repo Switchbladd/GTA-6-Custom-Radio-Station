@@ -5,7 +5,7 @@ GTA6 CUSTOM RADIO
 Your own radio station on GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
 
 GTA6 Custom Radio adds a Custom station to the radio wheel. On it you can play your own music
-(MP3, FLAC, WAV, OGG, MP4 / M4A / AAC), YouTube / YouTube Music playlists, or Spotify (desktop app or web player)
+(MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), YouTube / YouTube Music playlists, or Spotify (desktop app or web player)
 while you drive. Custom has its own name on the wheel. By default it uses the game's own
 sound engine, so it sounds like a car radio, and speakers in the world can play it too.
 
@@ -186,12 +186,14 @@ Your music
 ~~~~~~~~~~
 
 Custom plays the music files in plugins\gta6-custom-radio\music\ (MP3, FLAC, WAV, OGG, MP4, M4A,
-AAC). MP4 videos work too: Custom plays their sound. MP4, M4A and AAC are decoded by Windows itself
+AAC, WMA). MP4 videos work too: Custom plays their sound. MP4, M4A, AAC and WMA are decoded by Windows itself
 (on Windows "N" editions that needs Microsoft's free Media Feature Pack).
 Sub-folders are scanned too. Restart the game after adding music, because the folder is read at startup.
 
+The song that plays can be deleted or moved while it plays; it plays to its end first.
+
 Song names come from the files' own tags (ID3 in MP3, Vorbis comments in FLAC and OGG, INFO or ID3
-in WAV, iTunes-style tags in MP4 and M4A) and show as "Artist - Title". A file without tags shows its file name instead. The song
+in WAV, iTunes-style tags in MP4 and M4A, the tags Windows shows in Explorer for WMA) and show as "Artist - Title". A file without tags shows its file name instead. The song
 playing on Custom is shown on the radio wheel under the station name, on the wheel's own title and
 artist lines like the game's stations (see song_lines), and written to radio.log.
 
@@ -372,6 +374,15 @@ General
       1 = play Local Music in random order (each song once before any repeats), 0 = folder
       order.
 
+  radio_clock   (default: 0)
+      1 = Custom keeps "playing" while you're away (another station, radio off, out of range),
+      like the game's stations: when you come back, it has moved on by that much time, into
+      later songs if needed. Pausing it yourself, the pause menu and loading screens don't
+      count. Works for Local Music and YouTube, and each source keeps its own clock: switch to
+      another source and back, and the first has moved on too. Not for Spotify / Apple Music:
+      the app plays on its own, and Custom only pauses and resumes it. 0 = it waits where you
+      left it.
+
   pause_when_unfocused   (default: 1)
       1 = pause when you switch away from the game window.
 
@@ -513,7 +524,9 @@ Music sources, YouTube and Spotify
       1 = add the Spotify source.
 
   spotify_player   (default: auto)
-      auto = the desktop app if it's open, else a browser. app or browser to use only one.
+      auto = the desktop app if it's open, else the web player in a browser (a browser playing
+      something without an album, such as a YouTube video, isn't taken for it). app or browser
+      to use only one (browser = whatever the browser plays).
 
   spotify_launch   (default: 1)
       1 = start the Spotify app when you pick the source and no player is open.
