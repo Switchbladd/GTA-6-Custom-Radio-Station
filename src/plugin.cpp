@@ -315,8 +315,8 @@ const char kDefaultIni[] =
     "vol_bar_seconds=2\n"
     ";\n"
     "; \"Now playing\" card with the song and its artist, bottom left above the vehicle's name, for\n"
-    "; now_playing_seconds: 1 = when you skip to the next or previous song and when you turn the car\n"
-    "; radio on (any station), 2 = also every new song on Custom, 0 = off.\n"
+    "; now_playing_seconds: 1 = when you skip to the next or previous song, turn the car radio on or\n"
+    "; switch stations (any station), 2 = also every new song on Custom, 0 = off.\n"
     "; now_playing_x / now_playing_y = its left edge / bottom edge, fractions of the game window.\n"
     "now_playing=1\n"
     "now_playing_seconds=4\n"
@@ -880,6 +880,7 @@ unsigned long long g_np_card_ms = 0;   // when the card was started
 unsigned g_np_seq = 0;
 std::string g_np_title, g_np_artist;
 unsigned long long g_np_radio_ms = 0;  // the car radio was just turned on: card for its song (0 = not waiting)
+uint32_t g_np_station = 0;             // the station the card last followed (0 = none yet)
 
 // At most 48 characters (UTF-8), "..." when cut.
 std::string np_cut(std::string t)
@@ -1654,6 +1655,11 @@ void VISE_CALL on_tick(void*, double dt)
                 if (on && g_radio_on_last == 0 && g_cfg.now_playing) g_np_radio_ms = GetTickCount64();
                 if (!on) g_np_radio_ms = 0;
                 g_radio_on_last = on;
+            }
+            // Switched to another station (on the wheel, any station): its song too.
+            if (on && h != 0 && h != g_np_station) {
+                if (g_np_station != 0 && g_cfg.now_playing) g_np_radio_ms = GetTickCount64();
+                g_np_station = h;
             }
             // "Now playing" card for the song on the radio just turned on: Custom's comes from the engine
             // (below, with the overlay), a game station's from the lines the game has for it. The game may
