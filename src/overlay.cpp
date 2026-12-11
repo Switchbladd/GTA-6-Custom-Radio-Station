@@ -384,7 +384,7 @@ void run()
         if (!(ingame && srcw && src_k > 0 && pfont)) {
             if (svis) { ShowWindow(srcw, SW_HIDE); svis = false; skey.clear(); }
         } else {
-            const std::string t = "Source: " + s.source;
+            const std::string& t = s.source;
             const SIZE ts = text_extent(pfont, t);
             const int w = ts.cx + (int)(ts.cy * 1.2f), h = (int)(ts.cy * 1.5f);
             const float bxs = s.x * rc.right, bws = s.w * rc.right, bys = s.y * rc.bottom;
@@ -749,7 +749,7 @@ void bridge_draw(const fm::UiBridge* b)
         font = g_font_times;
     }
     if (src_k > 0) {
-        const std::string t = "Source: " + s.source;
+        const std::string& t = s.source;
         float w, h;
         text_size(t, w, h);
         const float px = bx + bw / 2 - w / 2 - h * 0.6f, py = by - h * 2.6f;

@@ -24,6 +24,8 @@ struct LevelConfig {
 };
 
 void level_start(LogFn log, const std::wstring& data_dir, const LevelConfig& cfg, std::vector<std::wstring> files);
+// Songs added to the music folder while the game runs: measured in the background like the others.
+void level_add_files(const std::vector<std::wstring>& files);
 void level_stop();
 bool level_on();
 

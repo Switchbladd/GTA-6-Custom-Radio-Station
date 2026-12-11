@@ -158,6 +158,7 @@ std::mutex g_ring_mu;
 std::vector<float> g_ring(kRing * 2);
 uint64_t g_written = 0;            // frames written so far
 uint64_t g_flush_at = 0;           // frame where the newest song / skip starts
+std::atomic<unsigned long long> g_quiet_until{0};   // a skip / source change: its short gap isn't noted
 unsigned g_in_rate = 0;
 double g_in_pos = 1.0;             // resampler read position in g_work
 std::vector<float> g_work;         // last 3 input frames, then the new ones (stereo)
@@ -175,6 +176,7 @@ struct Stream {
     bool dj_noted = false;           // "left alone" logged once
     unsigned long long last_ms = 0;  // last packet
     bool ever_item = false;
+    uint64_t short_frames = 0;       // frames in a row the music ran out (nothing new to play)
 };
 std::mutex g_st_mu;
 std::unordered_map<uint64_t, Stream> g_streams;   // key: connection handle ^ stream id
@@ -206,10 +208,19 @@ void fill(Stream& s, float* out, uint32_t frames, uint32_t ch)
             s.cursor_set = true;
         }
         if (s.cursor < g_flush_at) s.cursor = g_flush_at;   // skipped: the old audio is not played out
-        for (uint32_t i = 0; i < frames && s.cursor < w; ++i, ++s.cursor) {
+        uint32_t i = 0;
+        for (; i < frames && s.cursor < w; ++i, ++s.cursor) {
             const size_t k = (size_t)(s.cursor % kRing) * 2;
             if (ch == 2) { tmp[i * 2] = g_ring[k]; tmp[i * 2 + 1] = g_ring[k + 1]; }
             else tmp[i] = 0.5f * (g_ring[k] + g_ring[k + 1]);
+        }
+        // The music ran out while Custom plays (the player fell behind): note gaps you'd hear.
+        if (i < frames && g_custom_playing.load()) {
+            s.short_frames += frames - i;
+        } else if (i == frames && s.short_frames) {
+            if (s.short_frames > kRate * 3 / 10 && g_log && GetTickCount64() > g_quiet_until.load())
+                g_log("game-sound: Custom's sound ran out for %.1f s (the player fell behind)", s.short_frames / (double)kRate);
+            s.short_frames = 0;
         }
     }
     seh_copy(out, tmp.data(), tmp.size() * sizeof(float));
@@ -592,6 +603,7 @@ void game_feed_flush()
 {
     std::lock_guard<std::mutex> lk(g_ring_mu);
     g_flush_at = g_written;
+    g_quiet_until = GetTickCount64() + 4000;
 }
 
 bool game_audio_custom_heard(unsigned ms)

@@ -5,5 +5,6 @@
 # controls box while the radio wheel is open, or Page Down).
 # You can put a name before a link:
 #   Chill Mix=https://music.youtube.com/playlist?list=...
-# Lines starting with # are ignored. Restart the game after editing this file.
+# Lines starting with # are ignored. Restart the game after editing this file, or add a link in
+# game: copy it, then press Insert in the game.
 

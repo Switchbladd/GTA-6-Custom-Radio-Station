@@ -109,7 +109,7 @@ folder (the one with the game's `.rpf` files), not in your runner folder. The mo
 
 For example, with the game in `D:\Games\GTA 6`, the music folder is
 `D:\Games\GTA 6\vicemods\plugins\vicemods\vise-menu\vise\plugins\gta6-custom-radio\music\`.
-Restart the game after adding music or links. Everywhere this README says `plugins\gta6-custom-radio\`,
+Music and YouTube links can also be added while the game runs (see below). Everywhere this README says `plugins\gta6-custom-radio\`,
 ViceMods users use this folder instead.
 
 ---
@@ -216,7 +216,9 @@ before.
 Custom plays the music files in `plugins\gta6-custom-radio\music\` (MP3, FLAC, WAV, OGG, MP4, M4A, AAC, WMA).
 MP4 videos work too: Custom plays their sound. MP4, M4A, AAC and WMA are decoded by Windows itself (on
 Windows "N" editions that needs Microsoft's free Media Feature Pack).
-Sub-folders are scanned too. Restart the game after adding music, because the folder is read at startup.
+Sub-folders are scanned too. Songs you add or delete while the game runs are picked up a few seconds
+later, no restart needed: new songs join the shuffle among the ones not played yet. That works with an
+empty folder too: Local Music shows up as a source once it has songs.
 With ViceMods 6, the music folder is somewhere else; see [ViceMods 6](#vicemods-6).
 
 The song that plays can be deleted or moved while it plays; it plays to its end first.
@@ -233,6 +235,14 @@ artist lines like the game's stations (see `song_lines`), and written to `radio.
 2. Put your links in it, one per line: playlists, albums or single videos, from YouTube or YouTube
    Music. You can put a name before a link: `Chill Mix=https://music.youtube.com/playlist?list=...`
 3. Restart the game. Each link becomes a music source on Custom.
+
+**Or add a link while you play:** copy it in your browser (Ctrl+C), go back to the game and press
+**Insert** (`key_add_youtube`; set `pad_add_youtube` for a controller button). A message above the
+song bar shows how it goes; once the link is read it's a new music source on Custom, named after
+the playlist or video, and it's saved to `youtube.txt` for next time. Links that don't work aren't
+saved. A song that hasn't been downloaded before takes about 10 seconds to start (YouTube makes every
+download wait a few seconds), so Custom downloads songs ahead: the one after the song playing, and the
+first song of a link as soon as you add it.
 
 The first time, the mod downloads the free tools it needs to play YouTube (about 150 MB, once) into
 `plugins\gta6-custom-radio\tools`: [yt-dlp](https://github.com/yt-dlp/yt-dlp),
@@ -437,7 +447,7 @@ with `;` are comments.
 | `youtube_auto_update` | `1` | `1` = update yt-dlp at each start. |
 | `youtube_cache_mb` | `2048` | Size of the YouTube song cache in MB (`0` = no cache). |
 | `spotify` | `1` | `1` = add the Spotify source. |
-| `spotify_player` | `auto` | `auto` = the desktop app if it's open, else a browser. `app` or `browser` to use only one. |
+| `spotify_player` | `auto` | `auto` = the desktop app if it's open, else the web player in a browser (a browser playing something without an album, such as a YouTube video, isn't taken for it). `app` or `browser` to use only one (`browser` = whatever the browser plays). |
 | `spotify_launch` | `1` | `1` = start the Spotify app when you pick the source and no player is open. |
 | `spotify_boost` | `0` | Extra loudness for Spotify through the game, in dB (`3` = louder, `-3` = quieter), on top of its automatic level. |
 
@@ -462,6 +472,7 @@ a letter or digit, `[` `]` `-` `=` `,`, or a key code like `0x77`. Leave empty t
 | `key_vol_up` | `]` | Volume up |
 | `key_vol_down` | `[` | Volume down |
 | `key_shuffle` | (empty) | Shuffle on / off |
+| `key_add_youtube` | `INSERT` | Add the YouTube link you copied as a music source (see [YouTube and YouTube Music](#youtube-and-youtube-music)) |
 | `key_toggle` | `F8` | Custom on / off (mainly for `hotkey` mode) |
 
 ### Controller (Xbox and PlayStation)
@@ -478,6 +489,7 @@ Values: buttons joined with `+`: `RB` `LB` `A` `B` `X` `Y` `UP` `DOWN` `LEFT` `R
 | `pad_vol_up` | (empty) | Volume up |
 | `pad_vol_down` | (empty) | Volume down |
 | `pad_shuffle` | (empty) | Shuffle on / off |
+| `pad_add_youtube` | (empty) | Add the YouTube link you copied as a music source |
 | `pad_toggle` | (empty) | Custom on / off (mainly for `hotkey` mode) |
 
 ---
