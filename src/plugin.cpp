@@ -131,8 +131,6 @@ struct Config {
     int  scrub_step = 5;                              // seconds per step
     int  key_scrub_fwd = 0, key_scrub_back = 0;
     int  key_shuffle = 0;
-    int  key_add_youtube = VK_F9;         // add the YouTube link on the clipboard as a music source
-    WORD pad_add_youtube = 0;
     bool song_bar = true;                             // progress bar (needs the .luau script)
     float bar_x = 0.4350f, bar_y = 0.2850f, bar_w = 0.1220f, bar_h = 0.0055f, bar_text = 0.0250f;
     float speaker_bar_x = 0.4350f, speaker_bar_y = 0.2800f;   // the bar under a speaker's menu
@@ -287,10 +285,6 @@ const char kDefaultIni[] =
     "key_scrub_fwd=\n"
     "key_scrub_back=\n"
     "key_shuffle=\n"
-    "; add a YouTube / YouTube Music link in game: copy the link in your browser (Ctrl+C), then\n"
-    "; press this in the game. It becomes a new music source on Custom and is saved to youtube.txt.\n"
-    "key_add_youtube=F9\n"
-    "pad_add_youtube=\n"
     ";\n"
     "; progress bar under the song title/artist while the radio wheel is open, with the\n"
     "; position on the left and the song length on the right. Position/size are fractions of\n"
@@ -591,8 +585,6 @@ Config load_config(const std::wstring& path)
         else if (k == "KEY_SCRUB_FWD") c.key_scrub_fwd = parse_key(v);
         else if (k == "KEY_SCRUB_BACK") c.key_scrub_back = parse_key(v);
         else if (k == "KEY_SHUFFLE") c.key_shuffle = parse_key(v);
-        else if (k == "KEY_ADD_YOUTUBE") c.key_add_youtube = parse_key(v);
-        else if (k == "PAD_ADD_YOUTUBE") c.pad_add_youtube = parse_pad(v);
         else if (k == "SONG_BAR") c.song_bar = atoi(v.c_str()) != 0;
         else if (k == "BAR_X") c.bar_x = (float)atof(v.c_str());
         else if (k == "BAR_Y") c.bar_y = (float)atof(v.c_str());
@@ -672,9 +664,8 @@ const char kDefaultYoutube[] =
     "# controls box while the radio wheel is open, or Page Down).\n"
     "# You can put a name before a link:\n"
     "#   Chill Mix=https://music.youtube.com/playlist?list=...\n"
-    "# Lines starting with # are ignored. Changes count while the game runs: a link you take out leaves\n"
-    "# Custom, a link you put in is added (after you save the file). Or add a link in game: copy it,\n"
-    "# then press F9 in the game.\n"
+    "# Lines starting with # are ignored. Changes count while the game runs: a link you put in is added\n"
+    "# and a link you take out leaves Custom, a second or two after you save the file.\n"
     "\n";
 
 std::vector<fm::Station> load_youtube(const std::wstring& path)
@@ -1254,12 +1245,11 @@ void set_vehicle_radio_volume(const vise::game::NativeInvoker& inv, const vise::
     }
 }
 
-// ---- YouTube links added in game (key_add_youtube) -------------------------------------------
-std::vector<std::string> g_yt_known;   // links already on Custom (youtube.txt + added)
+// ---- YouTube links: youtube.txt, also edited while the game runs ----------------------------------
+std::vector<std::string> g_yt_known;   // links on Custom (in youtube.txt)
 struct YtAdded {
     std::string url, name;
     std::vector<fm::YtTrack> tracks;
-    bool save = true;                  // false: it came from youtube.txt (it's there already)
 };
 std::map<std::string, int> g_yt_station;   // link -> its source on Custom (also once taken off)
 unsigned long long g_yt_txt_time = 0;      // youtube.txt's last write time, to see edits
@@ -1283,93 +1273,6 @@ fm::YtConfig yt_config()
     yc.auto_update = g_cfg.yt_auto_update;
     yc.cache_mb = g_cfg.yt_cache_mb;
     return yc;
-}
-
-std::string clipboard_text()
-{
-    std::string out;
-    for (int i = 0; i < 3 && !OpenClipboard(nullptr); ++i) Sleep(10);   // another program may hold it a moment
-    if (HANDLE h = GetClipboardData(CF_UNICODETEXT)) {
-        if (const wchar_t* w = static_cast<const wchar_t*>(GlobalLock(h))) {
-            out = narrow(std::wstring(w));
-            GlobalUnlock(h);
-        }
-    }
-    CloseClipboard();
-    return out;
-}
-
-// The YouTube / YouTube Music link in a piece of text, or empty.
-std::string youtube_link(const std::string& text)
-{
-    const size_t h = text.find("http");
-    if (h == std::string::npos) return {};
-    size_t e = h;
-    while (e < text.size() && !isspace((unsigned char)text[e]) && text[e] != '"' && text[e] != '<' && text[e] != '>') ++e;
-    const std::string url = text.substr(h, e - h);
-    if (url.find("youtube.com/") == std::string::npos && url.find("youtu.be/") == std::string::npos) return {};
-    return url;
-}
-
-void save_youtube_link(const std::string& name, const std::string& url);   // below
-
-void add_youtube_from_clipboard()
-{
-    const std::string url = youtube_link(clipboard_text());
-    if (url.empty()) {
-        note("Copy a YouTube link first (Ctrl+C in your browser), then press this again");
-        return;
-    }
-    for (size_t i = 0; i < g_yt_known.size(); ++i)
-        if (g_yt_known[i] == url) {
-            note("That YouTube link is already on Custom");
-            return;
-        }
-    if (const auto it = g_yt_station.find(url); it != g_yt_station.end()) {   // taken off earlier: back on
-        g_engine.set_station_off(it->second, false);
-        g_yt_known.push_back(url);
-        const std::string name = narrow(g_engine.station_name(it->second));
-        save_youtube_link(name, url);
-        g_yt_txt_time = file_time(g_data_dir + L"\\youtube.txt");
-        note("Back on Custom: " + name);
-        logf("youtube: '%s' is back on Custom", name.c_str());
-        return;
-    }
-    if (g_engine.station_count() >= (size_t)fm::RadioEngine::kMaxStations) {
-        note("Custom has as many music sources as it can take");
-        return;
-    }
-    g_yt_known.push_back(url);
-    if (!fm::yt_started()) fm::yt_start(&logf, yt_config(), {}, [](int, std::vector<fm::YtTrack>) {});
-    ++g_yt_reading;
-    note(fm::yt_tools_ready() ? "Reading the YouTube link..."
-                              : "Getting the YouTube tools (first time only), then reading the link...");
-    fm::yt_add(url, [url](std::vector<fm::YtTrack> tracks, std::string name) {
-        std::lock_guard<std::mutex> lk(g_yt_added_mu);
-        g_yt_added.push_back({url, std::move(name), std::move(tracks)});
-    });
-}
-
-// Saves an added link in youtube.txt as "Name=link", so it's there next time.
-void save_youtube_link(const std::string& name, const std::string& url)
-{
-    const std::wstring path = g_data_dir + L"\\youtube.txt";
-    std::string text;
-    read_text(path, text);
-    // load_youtube() splits a line at "http" and skips lines starting with # or ;.
-    std::string n;
-    for (char ch : name) n += (ch == '\r' || ch == '\n') ? ' ' : ch;
-    for (size_t p; (p = n.find("http")) != std::string::npos;) n[p] = 'H';
-    n = trim(n);
-    while (!n.empty() && (n[0] == '#' || n[0] == ';')) n = trim(n.substr(1));
-    while (!n.empty() && n.back() == '=') n.pop_back();
-    const char* eol = text.find("\r\n") != std::string::npos ? "\r\n" : "\n";
-    std::string line = (text.empty() || text.back() == '\n') ? "" : eol;
-    line += (n.empty() ? "" : n + "=") + url + eol;
-    if (FILE* f = _wfopen(path.c_str(), L"ab")) {
-        fwrite(line.data(), 1, line.size(), f);
-        fclose(f);
-    }
 }
 
 // On the game tick: links read since the last tick become music sources.
@@ -1400,10 +1303,6 @@ void take_added_youtube()
         const size_t n = a.tracks.size();
         g_yt_station[a.url] = i;
         g_engine.set_tracks(i, std::move(a.tracks));
-        if (a.save) {
-            save_youtube_link(narrow(s.name), a.url);
-            g_yt_txt_time = file_time(g_data_dir + L"\\youtube.txt");   // our own edit: nothing to reload
-        }
         note("Added to Custom: " + narrow(s.name) + " (" + std::to_string(n) + (n == 1 ? " song)" : " songs)"));
     }
 }
@@ -1447,9 +1346,7 @@ void reload_youtube_txt()
         const std::string url = s.url, given = narrow(s.name);
         fm::yt_add(url, [url, given](std::vector<fm::YtTrack> tracks, std::string name) {
             std::lock_guard<std::mutex> lk(g_yt_added_mu);
-            YtAdded a{url, given.empty() ? std::move(name) : given, std::move(tracks)};
-            a.save = false;
-            g_yt_added.push_back(std::move(a));
+            g_yt_added.push_back({url, given.empty() ? std::move(name) : given, std::move(tracks)});
         });
     }
 }
@@ -1573,7 +1470,6 @@ void VISE_CALL on_tick(void*, double dt)
     const bool k_up = g_keys.pressed(g_cfg.key_vol_up, focused) || pad_combo(g_cfg.pad_vol_up);
     const bool k_down = g_keys.pressed(g_cfg.key_vol_down, focused) || pad_combo(g_cfg.pad_vol_down);
     const bool k_shuffle = g_keys.pressed(g_cfg.key_shuffle, focused) || pad_combo(g_cfg.pad_shuffle);
-    if (g_keys.pressed(g_cfg.key_add_youtube, focused) || pad_combo(g_cfg.pad_add_youtube)) add_youtube_from_clipboard();
     take_added_youtube();
     check_youtube_txt();
     take_added_plex();
@@ -2264,9 +2160,9 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     }
     if (stations.empty()) {
         // Nothing to play yet: Custom starts with an empty Local Music, which plays the songs put in the
-        // music folder from now on (and YouTube links can be added with the add-link button).
+        // music folder from now on (and YouTube links put in youtube.txt are added as they come).
         logf("custom-radio: no music files or YouTube links yet; songs put in %s\\music play a few seconds "
-             "later, or add a YouTube link in game", narrow(dir).c_str());
+             "later, and links put in youtube.txt are added", narrow(dir).c_str());
         stations.push_back({L"Local Music", ""});
         g_has_local = true;
     }

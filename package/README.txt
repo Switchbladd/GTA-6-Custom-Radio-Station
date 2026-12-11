@@ -213,13 +213,10 @@ YouTube and YouTube Music
    put in is added within a second or two, and a link you take out leaves Custom (the next source
    plays if it was playing).
 
-Or add a link while you play: copy it in your browser (Ctrl+C), go back to the game and press
-F9 (key_add_youtube; set pad_add_youtube for a controller button). A message above the song
-bar shows how it goes; once the link is read it's a new music source on Custom, named after the
-playlist or video, and it's saved to youtube.txt for next time. Links that don't work aren't saved.
-A song that hasn't been downloaded before takes about 10 seconds to start (YouTube makes every
-download wait a few seconds), so Custom downloads songs ahead: the one after the song playing, and
-the first song of a link as soon as you add it.
+A message above the song bar shows how a link added while you play goes; it's named after the
+playlist or video unless you put a name before it. A song that hasn't been downloaded before takes
+about 10 seconds to start (YouTube makes every download wait a few seconds), so Custom downloads
+songs ahead: the one after the song playing, and the first song of a link as soon as it's added.
 
 The first time, the mod downloads the free tools it needs to play YouTube (about 150 MB, once)
 into plugins\gta6-custom-radio\tools: yt-dlp (github.com/yt-dlp/yt-dlp), deno
@@ -611,7 +608,6 @@ a letter or digit, [ ] - = ,, or a key code like 0x77. Leave empty to turn a key
   key_vol_up       ]         Volume up
   key_vol_down     [         Volume down
   key_shuffle      (empty)   Shuffle on / off
-  key_add_youtube  F9        Add the YouTube link you copied as a music source
   key_toggle       F8        Custom on / off (mainly for hotkey mode)
 
 Controller (Xbox and PlayStation)
@@ -629,7 +625,6 @@ Examples: RB+A, R1+CROSS. Leave empty to turn a button combo off.
   pad_vol_up       (empty)   Volume up
   pad_vol_down     (empty)   Volume down
   pad_shuffle      (empty)   Shuffle on / off
-  pad_add_youtube  (empty)   Add the YouTube link you copied as a music source
   pad_toggle       (empty)   Custom on / off (mainly for hotkey mode)
 
 FILES THE MOD WRITES
