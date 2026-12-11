@@ -1,6 +1,17 @@
 GTA6 Custom Radio adds your own **Custom** station to GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
 Play your own music (MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), YouTube / YouTube Music playlists, your Plex server, or Spotify on it.
 
+### 1.6.2 (hotfix)
+
+- **No more crackling on Spotify.** Spotify's sound reaches the game live, as fast as it plays, while the
+  game reads its radio sound ahead of what you hear. When it read past what had arrived, the missing bits
+  became tiny gaps, again and again: crackling, worse on slower PCs. Spotify's sound now has more room
+  (it plays about half a second behind the Spotify app), and if Custom's sound ever runs short it waits a
+  moment to fill up again, so you hear at most one short gap instead of crackling. Issue #24, reported by
+  neuu0.
+
+**Updating from 1.6.1:** replace `gta6-custom-radio.asi`, or run the installer. Nothing else changes.
+
 ### New in 1.6.1
 
 - **The "Now playing" card shows on every station, not just Custom.** It now also pops up when you turn the
