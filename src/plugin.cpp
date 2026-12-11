@@ -129,7 +129,7 @@ struct Config {
     int  scrub_step = 5;                              // seconds per step
     int  key_scrub_fwd = 0, key_scrub_back = 0;
     int  key_shuffle = 0;
-    int  key_add_youtube = VK_INSERT;   // add the YouTube link on the clipboard as a music source
+    int  key_add_youtube = VK_F9;         // add the YouTube link on the clipboard as a music source
     WORD pad_add_youtube = 0;
     bool song_bar = true;                             // progress bar (needs the .luau script)
     float bar_x = 0.4350f, bar_y = 0.2850f, bar_w = 0.1220f, bar_h = 0.0055f, bar_text = 0.0250f;
@@ -285,7 +285,7 @@ const char kDefaultIni[] =
     "key_shuffle=\n"
     "; add a YouTube / YouTube Music link in game: copy the link in your browser (Ctrl+C), then\n"
     "; press this in the game. It becomes a new music source on Custom and is saved to youtube.txt.\n"
-    "key_add_youtube=INSERT\n"
+    "key_add_youtube=F9\n"
     "pad_add_youtube=\n"
     ";\n"
     "; progress bar under the song title/artist while the radio wheel is open, with the\n"
@@ -657,7 +657,7 @@ const char kDefaultYoutube[] =
     "# You can put a name before a link:\n"
     "#   Chill Mix=https://music.youtube.com/playlist?list=...\n"
     "# Lines starting with # are ignored. Restart the game after editing this file, or add a link in\n"
-    "# game: copy it, then press Insert in the game.\n"
+    "# game: copy it, then press F9 in the game.\n"
     "\n";
 
 std::vector<fm::Station> load_youtube(const std::wstring& path)

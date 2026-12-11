@@ -210,7 +210,7 @@ YouTube and YouTube Music
 3. Restart the game. Each link becomes a music source on Custom.
 
 Or add a link while you play: copy it in your browser (Ctrl+C), go back to the game and press
-Insert (key_add_youtube; set pad_add_youtube for a controller button). A message above the song
+F9 (key_add_youtube; set pad_add_youtube for a controller button). A message above the song
 bar shows how it goes; once the link is read it's a new music source on Custom, named after the
 playlist or video, and it's saved to youtube.txt for next time. Links that don't work aren't saved.
 A song that hasn't been downloaded before takes about 10 seconds to start (YouTube makes every
@@ -570,7 +570,7 @@ a letter or digit, [ ] - = ,, or a key code like 0x77. Leave empty to turn a key
   key_vol_up       ]         Volume up
   key_vol_down     [         Volume down
   key_shuffle      (empty)   Shuffle on / off
-  key_add_youtube  INSERT    Add the YouTube link you copied as a music source
+  key_add_youtube  F9        Add the YouTube link you copied as a music source
   key_toggle       F8        Custom on / off (mainly for hotkey mode)
 
 Controller (Xbox and PlayStation)
