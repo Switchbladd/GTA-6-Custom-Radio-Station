@@ -285,6 +285,8 @@ struct YtSource : Source {
 
 // A Plex song: downloaded from the server (the cache usually has it already: it's fetched while the song
 // before it plays), then played like a local file. keep_waiting() false = you switched away meanwhile.
+std::unique_ptr<Source> open_file(const std::wstring& path);   // below
+
 std::unique_ptr<Source> open_plex(const YtTrack& t, const std::function<bool()>& keep_waiting)
 {
     std::wstring path;
