@@ -816,17 +816,49 @@ int RadioEngine::add_station(Station s)
 
 void RadioEngine::next_station()
 {
-    if (count() == 0) return;
-    station_ = (station_.load() + 1) % count();
+    const int n = count();
+    if (n == 0) return;
+    int i = station_.load();
+    for (int k = 0; k < n; ++k) {   // the next one not taken off
+        i = (i + 1) % n;
+        if (!station_off(i)) break;
+    }
+    station_ = i;
     station_gen_++;
 }
 
 void RadioEngine::prev_station()
 {
-    if (count() == 0) return;
     const int n = count();
-    station_ = (station_.load() + n - 1) % n;
+    if (n == 0) return;
+    int i = station_.load();
+    for (int k = 0; k < n; ++k) {
+        i = (i + n - 1) % n;
+        if (!station_off(i)) break;
+    }
+    station_ = i;
     station_gen_++;
+}
+
+void RadioEngine::set_station_off(int i, bool off)
+{
+    if (i < 0 || i >= count()) return;
+    off_[i] = off;
+    if (off && station_.load() == i && visible_count() > 0) next_station();
+}
+
+int RadioEngine::visible_count() const
+{
+    int v = 0;
+    for (int i = 0; i < count(); ++i) v += station_off(i) ? 0 : 1;
+    return v;
+}
+
+int RadioEngine::visible_pos(int i) const
+{
+    int v = 0;
+    for (int k = 0; k < i && k < count(); ++k) v += station_off(k) ? 0 : 1;
+    return v;
 }
 
 void RadioEngine::set_shuffle(bool on)

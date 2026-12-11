@@ -5,6 +5,7 @@
 // thread-safe methods below; nothing here touches game memory.
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <mutex>
@@ -72,6 +73,13 @@ public:
     int          add_station(Station s);
     static constexpr int kMaxStations = 64;
     std::wstring station_name(int i) const;
+    // Takes a source off Custom (or puts it back), e.g. a link removed from youtube.txt while the game
+    // runs. Its place stays (indices don't move); switching sources skips it. Taking off the source that
+    // plays moves to the next one.
+    void         set_station_off(int i, bool off);
+    bool         station_off(int i) const { return i >= 0 && i < kMaxStations && off_[i].load(); }
+    int          visible_count() const;          // sources on Custom (not taken off)
+    int          visible_pos(int i) const;       // its place among them, from 0
 
     // Now playing, from the file's tags (or the file name / stream title).
     // now_playing_seq() changes every time it changes, so callers can poll cheaply.
@@ -115,6 +123,7 @@ private:
     SpatialParams spatial_{};
     SpatialParams spatial() const { std::lock_guard<std::mutex> lk(spatial_mx_); return spatial_; }
     std::atomic<int>  station_{0};
+    std::array<std::atomic<bool>, kMaxStations> off_{};
     std::atomic<int>  station_gen_{0};   // bumped on station change / skip
     std::atomic<unsigned long long> hb_ms_{0};
     std::atomic<int>  track_cmd_{0};

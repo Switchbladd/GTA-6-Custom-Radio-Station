@@ -209,7 +209,9 @@ YouTube and YouTube Music
 2. Put your links in it, one per line: playlists, albums or single videos, from YouTube or
    YouTube Music. You can put a name before a link:
    Chill Mix=https://music.youtube.com/playlist?list=...
-3. Restart the game. Each link becomes a music source on Custom.
+3. Save the file. Each link becomes a music source on Custom, also while the game runs: a link you
+   put in is added within a second or two, and a link you take out leaves Custom (the next source
+   plays if it was playing).
 
 Or add a link while you play: copy it in your browser (Ctrl+C), go back to the game and press
 F9 (key_add_youtube; set pad_add_youtube for a controller button). A message above the song
