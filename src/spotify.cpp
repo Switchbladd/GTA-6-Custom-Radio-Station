@@ -510,8 +510,12 @@ void run()
                 // starts it; Custom stopping being heard (car radio off, out of range, game paused) pauses it.
                 // A pause you make in the player's app while Custom plays it is kept until you press play there.
                 const int want = g_want_play ? 1 : 0;
+                // A session that is going away (track change, player closing) can hand back null objects with
+                // S_OK. Calling into one is an access violation, which catch (...) doesn't stop: skip this round.
+                const auto pb_now = s.GetPlaybackInfo();
+                if (!pb_now) continue;
                 const bool is_playing =
-                    s.GetPlaybackInfo().PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+                    pb_now.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
                 if (last_play == -1) {
                     // Just became the source. At game start (not heard yet) whatever plays is left alone.
                     last_play = want;
@@ -530,6 +534,10 @@ void run()
                 if (const int ms = g_seek_ms.exchange(0)) {
                     const auto tl = s.GetTimelineProperties();
                     const auto pb = s.GetPlaybackInfo();
+                    if (!tl || !pb) {
+                        L("media: the player has no timeline right now, the scrub is dropped");
+                        continue;
+                    }
                     const bool is_playing = pb.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
                     auto pos = tl.Position();
                     if (is_playing) pos += winrt::clock::now() - tl.LastUpdatedTime();
@@ -564,6 +572,7 @@ void run()
                 const auto props = s.TryGetMediaPropertiesAsync().get();
                 const auto tl = s.GetTimelineProperties();
                 const auto pb = s.GetPlaybackInfo();
+                if (!props || !tl || !pb) continue;   // session going away: poll again in 200 ms
                 const bool playing = pb.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
                 auto pos = tl.Position();
                 if (playing) pos += winrt::clock::now() - tl.LastUpdatedTime();
