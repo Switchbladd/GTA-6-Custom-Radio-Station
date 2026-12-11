@@ -33,6 +33,10 @@ constexpr unsigned kRate = 48000;                  // the game's decode rate
 constexpr size_t kRing = kRate * 4;                // 4 s of your music, stereo
 constexpr uint64_t kLead = kRate * 35 / 100;       // a new stream starts this far behind the newest sample
 constexpr uint64_t kTooOld = kRate * 2;            // a stream further behind than this jumps forward
+// Spotify through the game comes in live, exactly as fast as it plays, while the game decodes ahead of
+// what you hear: a live source starts further behind so the game never reads past the newest sample.
+constexpr uint64_t kLeadLive = kRate * 80 / 100;
+std::atomic<bool> g_live{false};
 constexpr float kSameLength = 0.2f;                // seconds
 constexpr uint8_t kCustomSource = 1;               // Custom's songs come from radio_back_country
 
@@ -177,7 +181,10 @@ struct Stream {
     unsigned long long last_ms = 0;  // last packet
     bool ever_item = false;
     uint64_t short_frames = 0;       // frames in a row the music ran out (nothing new to play)
+    bool refill = false;             // ran out: silent until some music is buffered again
 };
+unsigned long long g_refill_note_ms = 0;
+unsigned g_refills = 0;
 std::mutex g_st_mu;
 std::unordered_map<uint64_t, Stream> g_streams;   // key: connection handle ^ stream id
 std::atomic<unsigned long long> g_last_heard{0};
@@ -203,19 +210,33 @@ void fill(Stream& s, float* out, uint32_t frames, uint32_t ch)
     {
         std::lock_guard<std::mutex> lk(g_ring_mu);
         const uint64_t w = g_written;
+        const uint64_t lead = g_live.load() ? kLeadLive : kLead;
         if (!s.cursor_set || s.cursor + kTooOld < w || s.cursor > w) {
-            s.cursor = w > kLead ? w - kLead : 0;
+            s.cursor = w > lead ? w - lead : 0;
             s.cursor_set = true;
+            s.refill = false;
         }
         if (s.cursor < g_flush_at) s.cursor = g_flush_at;   // skipped: the old audio is not played out
+        // After running out: stay silent until half the lead is buffered again. Reading each bit the moment
+        // it arrived kept the stream at the very edge, so it ran out again and again: heard as crackling.
+        if (s.refill && w - s.cursor >= lead / 2) s.refill = false;
         uint32_t i = 0;
-        for (; i < frames && s.cursor < w; ++i, ++s.cursor) {
+        for (; !s.refill && i < frames && s.cursor < w; ++i, ++s.cursor) {
             const size_t k = (size_t)(s.cursor % kRing) * 2;
             if (ch == 2) { tmp[i * 2] = g_ring[k]; tmp[i * 2 + 1] = g_ring[k + 1]; }
             else tmp[i] = 0.5f * (g_ring[k] + g_ring[k + 1]);
         }
         // The music ran out while Custom plays (the player fell behind): note gaps you'd hear.
         if (i < frames && g_custom_playing.load()) {
+            if (!s.refill) {
+                s.refill = true;
+                ++g_refills;
+                if (g_log && GetTickCount64() > g_quiet_until.load() && GetTickCount64() - g_refill_note_ms > 60000) {
+                    g_refill_note_ms = GetTickCount64();
+                    g_log("game-sound: Custom's sound ran short (%u time(s) so far)%s; a short gap while it buffers",
+                          g_refills, g_live.load() ? " on a live source" : "");
+                }
+            }
             s.short_frames += frames - i;
         } else if (i == frames && s.short_frames) {
             if (s.short_frames > kRate * 3 / 10 && g_log && GetTickCount64() > g_quiet_until.load())
@@ -598,6 +619,14 @@ void game_feed_push(const int16_t* in, size_t frames, unsigned rate, float gain)
 }
 
 void game_audio_set_custom_playing(bool on) { g_custom_playing = on; }
+
+void game_feed_set_live(bool on)
+{
+    if (g_live.exchange(on) == on) return;
+    // Switched between a live source and the others: streams take their place again at the new lead.
+    std::lock_guard<std::mutex> lk(g_st_mu);
+    for (auto& kv : g_streams) kv.second.cursor_set = false;
+}
 
 void game_feed_flush()
 {

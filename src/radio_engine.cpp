@@ -1049,7 +1049,7 @@ void RadioEngine::worker()
         const int media = spot ? stations_[cur_st].media : 0;
         spotify_set_active(media);
         if (media != spot_media) { spot_media = media; spot_song = 0; }   // coming back shows its song again
-        if (!spot) spotcap_set(false, 0.0f);
+        if (!spot) { spotcap_set(false, 0.0f); game_feed_set_live(false); }
         if (spot) {
             if (src) { remember(); src.reset(); out.flush(); src_gen = -1; src_station = -1; }
             if (was_playing) { out.pause(); was_playing = false; }
@@ -1059,6 +1059,7 @@ void RadioEngine::worker()
             // itself is turned down so it isn't heard directly. If recording doesn't work, it plays directly.
             const bool feed = game_feed_.load() && media == 1;   // only the Spotify app can be recorded
             spotcap_set(feed, v);
+            game_feed_set_live(feed && !spotcap_failed());
             spotify_set_volume(feed && !spotcap_failed() ? kSpotifyQuietVolume : std::min(1.0f, v * gain_.load()));
             const SpotifyState sp = spotify_state();
             const char* app = media == 2 ? "Apple Music" : "Spotify";
