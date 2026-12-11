@@ -1,6 +1,16 @@
 GTA6 Custom Radio adds your own **Custom** station to GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
 Play your own music (MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), YouTube / YouTube Music playlists, your Plex server, or Spotify on it.
 
+### New in 1.6.1
+
+- **The "Now playing" card shows on every station, not just Custom.** It now also pops up when you turn the
+  car radio on (also when you get in a car with the radio playing) and when you switch stations on the
+  radio wheel, with the song and artist of whatever plays: Custom's song or the game station's. When a
+  game station is on talk, an ad or the DJ, no card shows. Skipping songs on Custom still shows it as in
+  1.6.0. `now_playing=0` in `radio.ini` turns it off.
+
+**Updating from 1.6.0:** replace `gta6-custom-radio.asi`, or run the installer.
+
 ### New in 1.6.0
 
 - **Plex Media Server.** Your Plex music playlists (or your whole Plex music library) become music sources
