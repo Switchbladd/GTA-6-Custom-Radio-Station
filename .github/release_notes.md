@@ -4,8 +4,9 @@ Play your own music (MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), YouTube / YouTu
 ### New in 1.6.1
 
 - **The "Now playing" card shows on every station, not just Custom.** It now also pops up when you turn the
-  car radio on (also when you get in a car with the radio playing) and when you switch stations on the
-  radio wheel, with the song and artist of whatever plays: Custom's song or the game station's. When a
+  car radio on (also when you get in a car with the radio playing), when you switch stations on the
+  radio wheel, and when you switch Custom's music source, with the song and artist of whatever plays:
+  Custom's song or the game station's. When a
   game station is on talk, an ad or the DJ, no card shows. Skipping songs on Custom still shows it as in
   1.6.0. `now_playing=0` in `radio.ini` turns it off.
 

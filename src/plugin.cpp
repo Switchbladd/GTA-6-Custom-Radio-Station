@@ -315,8 +315,9 @@ const char kDefaultIni[] =
     "vol_bar_seconds=2\n"
     ";\n"
     "; \"Now playing\" card with the song and its artist, bottom left above the vehicle's name, for\n"
-    "; now_playing_seconds: 1 = when you skip to the next or previous song, turn the car radio on or\n"
-    "; switch stations (any station), 2 = also every new song on Custom, 0 = off.\n"
+    "; now_playing_seconds: 1 = when you skip to the next or previous song, turn the car radio on,\n"
+    "; switch stations (any station) or switch Custom's music source, 2 = also every new song on\n"
+    "; Custom, 0 = off.\n"
     "; now_playing_x / now_playing_y = its left edge / bottom edge, fractions of the game window.\n"
     "now_playing=1\n"
     "now_playing_seconds=4\n"
@@ -881,6 +882,8 @@ unsigned g_np_seq = 0;
 std::string g_np_title, g_np_artist;
 unsigned long long g_np_radio_ms = 0;  // the car radio was just turned on: card for its song (0 = not waiting)
 uint32_t g_np_station = 0;             // the station the card last followed (0 = none yet)
+unsigned long long g_np_src_ms = 0;    // Custom's music source was just switched: card for its song
+unsigned g_np_src_seq = 0;             // the song text's change counter at that moment
 
 // At most 48 characters (UTF-8), "..." when cut.
 std::string np_cut(std::string t)
@@ -1518,6 +1521,7 @@ void VISE_CALL on_tick(void*, double dt)
         g_saved_source = narrow(g_engine.station_name(g_saved_station));
         save_state();
         g_source_ms = GetTickCount64();
+        if (g_cfg.now_playing) { g_np_src_ms = g_source_ms; g_np_src_seq = g_engine.now_playing_seq(); }
     }
     // Song/pause buttons only while Custom is tuned AND the car radio is on (state from the last tick).
     // With game sound also while Custom plays from a speaker or a parked car near you (last tick).
@@ -1925,6 +1929,7 @@ void VISE_CALL on_tick(void*, double dt)
         g_saved_source = narrow(g_engine.station_name(g_saved_station));
             save_state();
             g_source_ms = GetTickCount64();
+            if (g_cfg.now_playing) { g_np_src_ms = g_source_ms; g_np_src_seq = g_engine.now_playing_seq(); }
         }
         const int dir = up == down ? 0 : (up ? 1 : -1);
         bool step_now = false;
@@ -2002,6 +2007,20 @@ void VISE_CALL on_tick(void*, double dt)
                 g_np_radio_ms = 0;
             } else if (GetTickCount64() - g_np_radio_ms > 6000) {
                 g_np_radio_ms = 0;
+            }
+        }
+        // Custom's music source was just switched: the new source's song, once it has one (a YouTube song
+        // may take a few seconds to start).
+        if (g_np_src_ms) {
+            const unsigned seq = g_engine.now_playing_seq();
+            const fm::NowPlaying cur = g_engine.now_playing();
+            if (seq != g_np_src_seq && !cur.text.empty()) {
+                g_np_title = np_cut(cur.title.empty() ? cur.text : cur.title);
+                g_np_artist = np_cut(cur.title.empty() ? std::string() : cur.artist);
+                g_np_card_ms = GetTickCount64();
+                g_np_src_ms = 0;
+            } else if (GetTickCount64() - g_np_src_ms > 20000) {
+                g_np_src_ms = 0;
             }
         }
         o.np_title = g_np_title;

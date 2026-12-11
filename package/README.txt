@@ -538,8 +538,8 @@ Radio wheel
 
   now_playing   (default: 1)
       "Now playing" card with the song and its artist, bottom left above the vehicle's name:
-      1 = when you skip to the next or previous song, turn the car radio on, or switch stations
-      (any station), 2 = also every new song on Custom, 0 = off.
+      1 = when you skip to the next or previous song, turn the car radio on, switch stations (any
+      station) or switch Custom's music source, 2 = also every new song on Custom, 0 = off.
 
   now_playing_seconds   (default: 4)
       How long the card stays before it fades.
