@@ -74,9 +74,12 @@ DWORD spotify_root()
 // Spotify's current mixer volume (the loudest of its sessions on any output device; 0 when muted, -1 when
 // Spotify has no sound session anywhere). With set >= 0, sets every Spotify session to that volume instead.
 // Every device counts: Windows can send Spotify to a device of its own, not the default one.
+// Spotify's volume in the mixer (0 when muted, -1 = no Spotify sound session). With several sessions
+// (a stream opened later, another output device), the loudest one that is playing counts; with none
+// playing, the loudest one.
 float spotify_mixer_volume(float set = -1.f)
 {
-    float best = -1.f;
+    float best = -1.f, best_active = -1.f;
     ComPtr<IMMDeviceEnumerator> en;
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&en)))) return best;
     ComPtr<IMMDeviceCollection> devs;
@@ -114,9 +117,11 @@ float spotify_mixer_volume(float set = -1.f)
             vol->GetMasterVolume(&v);
             vol->GetMute(&mute);
             best = std::max(best, mute ? 0.f : v);
+            AudioSessionState state = AudioSessionStateInactive;
+            if (SUCCEEDED(c->GetState(&state)) && state == AudioSessionStateActive) best_active = std::max(best_active, mute ? 0.f : v);
         }
     }
-    return best;
+    return best_active >= 0.f ? best_active : best;
 }
 
 ComPtr<IAudioClient> open_capture(DWORD pid, HRESULT* why)
@@ -172,8 +177,8 @@ void run()
     DWORD pid = 0;
     ULONGLONG retry_at = 0, vol_at = 0;
     float vol = -1.f;
-    bool told_fail = false, told_ok = false, told_lost = false;
-    ULONGLONG lost_since = 0;
+    bool told_fail = false, told_ok = false, told_lost = false, told_loud = false;
+    ULONGLONG lost_since = 0, loud_since = 0;
     std::vector<int16_t> pcm;
     double lvl_ms = -1.0;   // Spotify's recent loudness (mean square), -1 = not measured yet
     double agc = 4.0;       // gain towards a normal music level (starts at +12 dB)
@@ -248,6 +253,19 @@ void run()
                 g_log("spotify: Spotify has no sound on any output device the mod can see (is it playing? a "
                       "device of its own in Windows' volume mixer?)");
                 told_lost = true;
+            }
+            // Playing, but not turned down: it's heard directly (and the game gets silence). The media
+            // helper turns it down within a moment; say so if that doesn't happen.
+            if (vol > 0.02f) {
+                if (!loud_since) loud_since = now;
+                else if (!told_loud && now - loud_since > 3000 && g_log) {
+                    g_log("spotify: Spotify plays at its own volume (%.0f%%), so it's heard directly; the mod "
+                          "couldn't turn it down", vol * 100.0f);
+                    told_loud = true;
+                }
+            } else {
+                loud_since = 0;
+                if (told_loud && vol > 0.f && g_log) { g_log("spotify: Spotify is turned down again; its sound goes through the game"); told_loud = false; }
             }
         }
         Sleep(10);

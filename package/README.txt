@@ -81,6 +81,8 @@ GTA VI folder (the one with the game's .rpf files), not in your runner folder. T
     <GTA VI folder>\vicemods\plugins\vicemods\vise-menu\vise\plugins\gta6-custom-radio\music\
 - YouTube / YouTube Music playlists: put your links in youtube.txt there:
     <GTA VI folder>\vicemods\plugins\vicemods\vise-menu\vise\plugins\gta6-custom-radio\youtube.txt
+- Plex: your server and token go in plex.txt there:
+    <GTA VI folder>\vicemods\plugins\vicemods\vise-menu\vise\plugins\gta6-custom-radio\plex.txt
 - Settings and your own logo: radio.ini and logo.png go in the same folder, and radio.log is there too.
 
 For example, with the game in D:\Games\GTA 6, the music folder is
@@ -232,6 +234,32 @@ music folder is never touched.
 
 Playing YouTube this way uses yt-dlp, which YouTube's terms of service don't allow. Use it at
 your own risk, and only with music you're allowed to listen to.
+
+Plex
+~~~~
+
+Music from your own Plex Media Server (plex.tv) plays on Custom, with each song's title and artist
+on the wheel.
+
+1. Start the game once; the mod creates plugins\gta6-custom-radio\plex.txt (with ViceMods 6, it's
+   in another folder; see ViceMods 6 above).
+2. Fill in server=, the address of your server with its port (e.g. http://192.168.1.20:32400, or
+   http://127.0.0.1:32400 when Plex runs on the same PC), and token=, your Plex token. To find your
+   token, open Plex in a browser, open a song's ... menu > Get Info > View XML: the address of the
+   page that opens ends with X-Plex-Token= and your token. Keep it to yourself: it lets anyone use
+   your server.
+3. Under them, list the music sources, one per line: * for every music playlist on the server (the
+   default), library for all the music in your Plex music libraries, or a playlist's name.
+4. Restart the game. Each playlist becomes a music source on Custom (library is called Plex
+   Library).
+
+Songs come straight from your server as they are, in their own format, so the sound is the same as
+in Plex. The mod downloads the song that plays and the next one ahead, and keeps them in
+plugins\gta6-custom-radio\cache\plex (up to 2 GB, see cache_mb= in plex.txt). Songs in a format
+the mod can't play itself (Opus, ALAC in some files, surround) are converted to MP3 by your server.
+Song loudness and ReplayGain tags work as with your own files. radio.log lines starting with plex:
+show what happened: whether the server was reached, each playlist and its number of songs, and each
+song downloaded.
 
 Spotify
 ~~~~~~~
@@ -600,8 +628,10 @@ FILES THE MOD WRITES
 - plugins\gta6-custom-radio\state.ini: remembers whether your last station was Custom, and
   Custom's last music source. Safe to delete.
 - plugins\gta6-custom-radio\youtube.txt: your YouTube links.
+- plugins\gta6-custom-radio\plex.txt: your Plex server, token and playlists.
 - plugins\gta6-custom-radio\tools\: yt-dlp, deno and ffmpeg (only if you use YouTube).
-- plugins\gta6-custom-radio\cache\: YouTube songs kept after they play. Safe to delete at any time.
+- plugins\gta6-custom-radio\cache\: YouTube songs kept after they play, and Plex songs in
+  cache\plex. Safe to delete at any time.
 - plugins\gta6-custom-radio\loudness.txt: how loud each song measured (song loudness). Safe to
   delete: songs are measured again.
 

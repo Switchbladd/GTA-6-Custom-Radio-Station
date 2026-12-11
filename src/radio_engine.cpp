@@ -6,6 +6,7 @@
 // Streams use WinHTTP, so both http:// and https:// station URLs work.
 
 #include "radio_engine.hpp"
+#include "plex.hpp"
 #include "tags.hpp"
 #include "spotify.hpp"
 #include "game_audio.hpp"
@@ -22,6 +23,7 @@
 #include <objbase.h>
 
 #include <algorithm>
+#include <functional>
 #include <cmath>
 #include <chrono>
 #include <cstdio>
@@ -280,6 +282,31 @@ struct YtSource : Source {
         return !proc.ready();
     }
 };
+
+// A Plex song: downloaded from the server (the cache usually has it already: it's fetched while the song
+// before it plays), then played like a local file. keep_waiting() false = you switched away meanwhile.
+std::unique_ptr<Source> open_plex(const YtTrack& t, const std::function<bool()>& keep_waiting)
+{
+    std::wstring path;
+    if (!plex_cached(t.id, path)) {
+        plex_fetch_now(t.id);
+        const unsigned long long t0 = GetTickCount64();
+        while (!plex_cached(t.id, path)) {
+            if (!keep_waiting() || plex_failed(t.id) || GetTickCount64() - t0 > 120000) return nullptr;
+            if (!plex_downloading(t.id)) plex_fetch_now(t.id);
+            Sleep(50);
+        }
+    }
+    auto s = open_file(path);
+    if (!s) return nullptr;
+    // Plex's own song and artist names (what Plex shows), not the file's tags.
+    if (!t.title.empty()) {
+        s->song = t.title;
+        s->artist = t.artist;
+        s->title = t.artist.empty() ? t.title : t.artist + " - " + t.title;
+    }
+    return s;
+}
 
 std::unique_ptr<Source> open_youtube(const YtTrack& t)
 {
@@ -833,8 +860,9 @@ void RadioEngine::set_tracks(int station, std::vector<YtTrack> tracks)
     // Download one song now, so the station has one ready to start at once the first time too.
     if (!tracks.empty()) yt_prefetch({tracks[shuffle_ ? (size_t)(GetTickCount64() % tracks.size()) : 0].id});
     std::vector<std::string> ids;
-    for (const YtTrack& t : tracks) ids.push_back(t.id);
-    level_note_youtube(ids);
+    for (const YtTrack& t : tracks)
+        if (!plex_track(t.id)) ids.push_back(t.id);   // Plex songs are measured as the files they become
+    if (!ids.empty()) level_note_youtube(ids);
     yt_[station] = std::move(tracks);
     reshuffle_req_ = true;
 }
@@ -1197,7 +1225,12 @@ void RadioEngine::worker()
                         if (yt_cached(t.id, have) || yt_downloading(t.id)) yt_prefetch({t.id, next.id});
                         else yt_prefetch({next.id, t.id});
                     }
-                    src = open_youtube(t);
+                    if (plex_track(t.id)) {
+                        src = open_plex(t, [&] { return !quit_ && station_gen_.load() == gen && station_.load() == st; });
+                        if (!src && (quit_ || station_gen_.load() != gen || station_.load() != st)) break;   // you moved on
+                    } else {
+                        src = open_youtube(t);
+                    }
                     if (!src) { log_("custom-radio: skipped %s (couldn't play it)", t.title.c_str()); continue; }
                     np_len_ = src->length();
                     np_rate_ = src->rate;
@@ -1222,6 +1255,10 @@ void RadioEngine::worker()
                 }
             } else {
                 src = open_stream(s.url, log_, &station_gen_, gen);
+            }
+            if (!src && !quit_ && (station_gen_.load() != gen || station_.load() != st)) {   // moved on while it loaded
+                src_gen = -1;
+                continue;
             }
             src_gen = gen;
             src_station = st;
@@ -1390,7 +1427,9 @@ void RadioEngine::worker()
         if (got < frames && station_gen_.load() == src_gen) {
             // A YouTube song that gave no sound at all: say so, and don't race through the playlist.
             if (stations_[src_station].youtube && played == 0) {
-                log_("custom-radio: [%s] %s didn't play (YouTube refused it, or it's unavailable)",
+                log_(stations_[src_station].url.rfind("plex:", 0) == 0
+                         ? "custom-radio: [%s] %s didn't play (the file from Plex couldn't be read)"
+                         : "custom-radio: [%s] %s didn't play (YouTube refused it, or it's unavailable)",
                      narrow(stations_[src_station].name).c_str(), src->title.c_str());
                 if (++yt_fails % 5 == 0) {
                     log_("custom-radio: %d YouTube songs in a row didn't play; waiting 10 s", yt_fails);

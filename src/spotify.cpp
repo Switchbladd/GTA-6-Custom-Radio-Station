@@ -100,12 +100,15 @@ std::vector<std::wstring> mixer_names(const std::wstring& aumid)
 
 // Sets (or, with restore, puts back) the volume of the player's audio sessions, on every output device:
 // Windows can send an app to a device of its own (Settings > Sound > Volume mixer), not the default one.
-void set_mixer_volume(const std::vector<std::wstring>& names, float v, bool unmute = false)
+// Only sessions not at that volume yet are changed. Returns how many were.
+int set_mixer_volume(const std::vector<std::wstring>& names, float v, bool unmute = false)
 {
+    int changed = 0;
+    v = std::clamp(v, 0.0f, 1.0f);
     IMMDeviceEnumerator* en = nullptr;
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
                                 reinterpret_cast<void**>(&en))))
-        return;
+        return 0;
     IMMDeviceCollection* devs = nullptr;
     UINT ndev = 0;
     if (SUCCEEDED(en->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &devs))) devs->GetCount(&ndev);
@@ -136,7 +139,9 @@ void set_mixer_volume(const std::vector<std::wstring>& names, float v, bool unmu
                         if (std::find(names.begin(), names.end(), exe) != names.end()) {
                             ISimpleAudioVolume* vol = nullptr;
                             if (SUCCEEDED(ctl->QueryInterface(__uuidof(ISimpleAudioVolume), reinterpret_cast<void**>(&vol)))) {
-                                vol->SetMasterVolume(std::clamp(v, 0.0f, 1.0f), nullptr);
+                                float now = -1.f;
+                                vol->GetMasterVolume(&now);
+                                if (std::fabs(now - v) > 0.0001f) { vol->SetMasterVolume(v, nullptr); ++changed; }
                                 if (unmute) vol->SetMute(FALSE, nullptr);
                                 vol->Release();
                             }
@@ -153,6 +158,7 @@ void set_mixer_volume(const std::vector<std::wstring>& names, float v, bool unmu
     }
     if (devs) devs->Release();
     en->Release();
+    return changed;
 }
 
 // Windows only says a browser is playing, not which site. The Spotify (and Apple Music) web player always
@@ -379,6 +385,8 @@ void run()
     unsigned song_id = 0;
     bool launched = false, logged_none = false;
     float applied_vol = -1.f;
+    ULONGLONG vol_check_at = 0;   // when to look at the player's sound streams again
+    bool told_new_stream = false;
     int last_play = -1, cur_target = 0, last_status = -1;
     GlobalSystemMediaTransportControlsSession cur{nullptr};   // the player being steered
     bool you_paused = false;      // you paused the player in its app while Custom played it
@@ -495,11 +503,21 @@ void run()
             if (active) {
                 // Volume first (Custom's volume and the distance fade when you're out of the car), so a player
                 // that is about to start never plays a moment at its old (full) mixer volume.
+                // Checked again a few times a second, not only when it changes: a paused player often has no
+                // sound stream at all, and opens a new one (at its own volume) when it starts playing. Set once,
+                // that stream played at full volume, straight to the speakers instead of through the game.
                 const float v = g_volume.load();
-                if (std::fabs(v - applied_vol) > 0.004f || unmute_next) {
+                const ULONGLONG vnow = GetTickCount64();
+                const bool changed_v = std::fabs(v - applied_vol) > 0.004f || unmute_next;
+                if (changed_v || vnow >= vol_check_at) {
                     applied_vol = v;
-                    set_mixer_volume(names, v, unmute_next);
+                    vol_check_at = vnow + 100;
+                    const int n = set_mixer_volume(names, v, unmute_next);
                     unmute_next = false;
+                    if (!changed_v && n > 0 && !told_new_stream) {
+                        told_new_stream = true;
+                        L("media: %s opened a new sound stream; it's turned to Custom's volume too", kName[target]);
+                    }
                 }
                 // Commands from the game (next, previous, shuffle).
                 std::deque<LONG> cmds;

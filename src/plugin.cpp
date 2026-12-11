@@ -33,6 +33,7 @@
 #include "ds_pad.hpp"
 #include "spotify_capture.hpp"
 #include "youtube.hpp"
+#include "plex.hpp"
 #include "spotify.hpp"
 #include "level.hpp"
 
@@ -684,6 +685,59 @@ std::vector<fm::Station> load_youtube(const std::wstring& path)
     return out;
 }
 
+const char kDefaultPlex[] =
+    "# GTA6 Custom Radio - Plex Media Server\n"
+    "#\n"
+    "# Plays the music on your Plex server on the Custom station. Fill in server= and token= below,\n"
+    "# then restart the game.\n"
+    "#\n"
+    "# server: where Plex is, with its port, e.g. http://192.168.1.20:32400\n"
+    "#   (http://127.0.0.1:32400 when Plex runs on this PC).\n"
+    "# token: your Plex token. To find it: open Plex in a browser (app.plex.tv), open a song's ... menu >\n"
+    "#   Get Info > View XML. The address of the page that opens ends with X-Plex-Token=<your token>.\n"
+    "#   Keep it to yourself: it lets anyone use your Plex server.\n"
+    "#\n"
+    "# Then the music sources, one per line. Each is a source on Custom:\n"
+    "#   *          every music playlist on the server (what you get when no line is given)\n"
+    "#   library    all the music in your Plex music libraries, shuffled\n"
+    "#   Road Trip  a music playlist, by its name\n"
+    "#\n"
+    "# Songs are downloaded from the server as they come up and kept in cache\\plex, up to cache_mb MB.\n"
+    "# Lines starting with # are ignored.\n"
+    "\n"
+    "server=\n"
+    "token=\n"
+    "cache_mb=2048\n"
+    "\n"
+    "*\n";
+
+struct PlexSetup {
+    fm::PlexConfig cfg;
+    std::vector<std::string> sources;   // playlist names, "library", "*"
+    bool on() const { return !cfg.server.empty() && !cfg.token.empty(); }
+};
+
+PlexSetup load_plex(const std::wstring& path)
+{
+    PlexSetup p;
+    std::string text;
+    if (!read_text(path, text)) return p;
+    for_each_line(text, [&](const std::string& raw) {
+        const std::string line = trim(raw);
+        if (line.empty() || line[0] == '#' || line[0] == ';') return;
+        const size_t eq = line.find('=');
+        std::string key = eq == std::string::npos ? std::string() : trim(line.substr(0, eq));
+        for (char& c : key) c = (char)tolower((unsigned char)c);
+        const std::string val = eq == std::string::npos ? std::string() : trim(line.substr(eq + 1));
+        if (key == "server") p.cfg.server = val;
+        else if (key == "token") p.cfg.token = val;
+        else if (key == "cache_mb") p.cfg.cache_mb = atoi(val.c_str());
+        else if (std::find(p.sources.begin(), p.sources.end(), line) == p.sources.end()) p.sources.push_back(line);
+    });
+    if (p.sources.empty()) p.sources.push_back("*");
+    return p;
+}
+
 std::vector<fm::Station> load_stations(const std::wstring& path)
 {
     std::vector<fm::Station> out;
@@ -1306,6 +1360,39 @@ void take_added_youtube()
     }
 }
 
+// ---- Plex playlists found on the server ("*" in plex.txt) -----------------------------------------
+struct PlexAdded {
+    std::string name;
+    std::vector<fm::YtTrack> tracks;
+};
+std::mutex g_plex_added_mu;
+std::vector<PlexAdded> g_plex_added;   // read by Plex's thread, added to Custom on the next tick
+bool g_plex_full_told = false;
+
+void take_added_plex()
+{
+    std::vector<PlexAdded> done;
+    {
+        std::lock_guard<std::mutex> lk(g_plex_added_mu);
+        done.swap(g_plex_added);
+    }
+    for (auto& a : done) {
+        fm::Station s;
+        s.name = widen(a.name.empty() ? std::string("Plex") : a.name);
+        s.url = "plex:" + a.name;
+        s.youtube = true;
+        const int i = g_engine.add_station(s);
+        if (i < 0) {
+            if (!g_plex_full_told) logf("plex: Custom has as many music sources as it can take; '%s' and later ones left out", a.name.c_str());
+            g_plex_full_told = true;
+            continue;
+        }
+        const size_t n = a.tracks.size();
+        g_engine.set_tracks(i, std::move(a.tracks));
+        logf("plex: '%s' is now a source on Custom (%zu songs)", a.name.c_str(), n);
+    }
+}
+
 void announce()
 {
     const int i = g_engine.station_index();
@@ -1383,6 +1470,7 @@ void VISE_CALL on_tick(void*, double dt)
     const bool k_shuffle = g_keys.pressed(g_cfg.key_shuffle, focused) || pad_combo(g_cfg.pad_shuffle);
     if (g_keys.pressed(g_cfg.key_add_youtube, focused) || pad_combo(g_cfg.pad_add_youtube)) add_youtube_from_clipboard();
     take_added_youtube();
+    take_added_plex();
     // The music folder got its first songs and Custom had no Local Music source: add it.
     if (!g_has_local && g_local_songs.load()) {
         fm::Station local;
@@ -1992,6 +2080,27 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         yt_urls.push_back(s.url);
         stations.push_back(std::move(s));
     }
+    // Plex: a source for each playlist named in plex.txt (and "library"); "*" adds the server's playlists
+    // once they're read.
+    write_text_if_missing(dir + L"\\plex.txt", kDefaultPlex);
+    PlexSetup plex = load_plex(dir + L"\\plex.txt");
+    std::vector<int> plex_station;   // per plex.sources entry: its station, or -1 ("*")
+    if (plex.on()) {
+        plex.cfg.dir = dir;
+        for (const std::string& w : plex.sources) {
+            if (w == "*") { plex_station.push_back(-1); continue; }
+            fm::Station s;
+            std::string lw = w;
+            for (char& c : lw) c = (char)tolower((unsigned char)c);
+            s.name = widen(lw == "library" ? std::string("Plex Library") : w);
+            s.url = "plex:" + w;
+            s.youtube = true;   // songs come in a list, like a YouTube playlist's
+            plex_station.push_back((int)stations.size());
+            stations.push_back(std::move(s));
+        }
+    } else if (!plex.cfg.server.empty() || !plex.cfg.token.empty()) {
+        logf("plex: plex.txt needs both server= and token= filled in; Plex is off");
+    }
 
     logf("custom-radio: %zu music files, mode=%s, data folder %s", files.size(),
          g_cfg.wheel_mode ? "wheel" : g_cfg.radio_off_mode ? "radio_off" : "hotkey", narrow(dir).c_str());
@@ -2055,6 +2164,16 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             if (i >= 0 && i < (int)yt_station.size()) g_engine.set_tracks(yt_station[i], std::move(t));
         });
     }
+    if (plex.on()) {
+        fm::plex_start(&logf, plex.cfg, plex.sources, [plex_station](int i, std::string name, std::vector<fm::YtTrack> t) {
+            if (i >= 0 && i < (int)plex_station.size() && plex_station[i] >= 0) {
+                g_engine.set_tracks(plex_station[i], std::move(t));
+            } else if (!t.empty()) {
+                std::lock_guard<std::mutex> lk(g_plex_added_mu);
+                g_plex_added.push_back({std::move(name), std::move(t)});
+            }
+        });
+    }
     g_game_vol = g_cfg.game_radio_volume;
     if (g_cfg.media_slider >= 0 && g_cfg.media_slider < 6)
         fm::radio_volume_hook_install(&logf, fm::kSliderVars[g_cfg.media_slider]);
@@ -2094,6 +2213,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     }
     fm::overlay_stop();
     fm::yt_stop();
+    fm::plex_stop();
     fm::custom_logo_stop();
     fm::radio_objects_uninstall();
     fm::world_mix_uninstall();
