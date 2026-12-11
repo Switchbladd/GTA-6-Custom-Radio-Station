@@ -149,18 +149,34 @@ void set_mixer_volume(const std::vector<std::wstring>& names, float v, bool unmu
     en->Release();
 }
 
+// Windows only says a browser is playing, not which site. The Spotify (and Apple Music) web player always
+// names the song's album; a YouTube video or most other sites don't. So with player=auto a browser only
+// counts when what it plays has an album, and a YouTube tab isn't taken for the web player.
+bool has_album(GlobalSystemMediaTransportControlsSession const& s)
+{
+    try {
+        const auto p = s.TryGetMediaPropertiesAsync().get();
+        return p && !p.AlbumTitle().empty();
+    } catch (...) {
+        return false;
+    }
+}
+
 // Picks the player session for the target: its app first (unless player=browser), then a browser.
 GlobalSystemMediaTransportControlsSession pick(GlobalSystemMediaTransportControlsSessionManager const& mgr, int target)
 {
-    GlobalSystemMediaTransportControlsSession app{nullptr}, browser{nullptr};
+    GlobalSystemMediaTransportControlsSession app{nullptr}, browser{nullptr}, any_browser{nullptr};
     if (target < 1 || target > 2) return app;
     for (auto const& s : mgr.GetSessions()) {
         const std::wstring id{s.SourceAppUserModelId()};
         if (!app && is_app(target, id)) app = s;
-        else if (!browser && is_browser(id)) browser = s;
+        else if (is_browser(id)) {
+            if (!any_browser) any_browser = s;
+            if (!browser && has_album(s)) browser = s;
+        }
     }
     if (g_player[target] == "app") return app;
-    if (g_player[target] == "browser") return browser;
+    if (g_player[target] == "browser") return any_browser;
     return app ? app : browser;
 }
 

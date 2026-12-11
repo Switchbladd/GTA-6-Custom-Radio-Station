@@ -3,7 +3,7 @@
 Your own radio station on GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
 
 GTA6 Custom Radio adds a **Custom** station to the radio wheel. On it you can play your own music
-(MP3, FLAC, WAV, OGG, MP4 / M4A / AAC), **YouTube / YouTube Music** playlists, or **Spotify** (desktop app or web
+(MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), **YouTube / YouTube Music** playlists, or **Spotify** (desktop app or web
 player) while you drive. Custom has its own name on the wheel. By default it uses the game's own sound engine,
 so it sounds like a car radio, and speakers in the world can play it too.
 
@@ -28,8 +28,9 @@ It runs on **VISE** by letilav0: https://github.com/letilav0/VISE
 | [mastersword64](https://github.com/mastersword64) | [GTA6-FM](https://github.com/mastersword64/GTA6-FM): the original PS5 mod this is built on |
 | [letilav0](https://github.com/letilav0) | [VISE](https://github.com/letilav0/VISE): the script extender and SDK the mod runs on |
 | [kunaiss](https://github.com/kunaiss) | GTA6 Custom Radio: the PC/VISE port |
-| [gcardoso93](https://github.com/gcardoso93) | Song title and artist on the radio wheel, and the fix for a crash after loading a save |
-| [Switchbladd](https://github.com/Switchbladd) | Your own logo, in-game audio, world radios and speakers, Spotify through the game and direct PlayStation controller support |
+| [gcardoso93](https://github.com/gcardoso93) | Song title and artist on the radio wheel, the fix for a crash after loading a save, and YouTube songs that aren't downloaded yet playing again (HTTP 403), with a faster start and scrubbing |
+| [Switchbladd](https://github.com/Switchbladd) | Your own logo, in-game audio, world radios and speakers, Spotify through the game, direct PlayStation controller support, other cars and places playing Custom (`world_genre`), the `music_boost` limiter, WMA files, deleting the song that plays, and the Radio clock |
+| [JaredWogan](https://github.com/JaredWogan) | In-game audio on runners that decode sound on their own threads, such as vodka |
 
 ---
 
@@ -212,14 +213,16 @@ before.
 
 ### Your music
 
-Custom plays the music files in `plugins\gta6-custom-radio\music\` (MP3, FLAC, WAV, OGG, MP4, M4A, AAC).
-MP4 videos work too: Custom plays their sound. MP4, M4A and AAC are decoded by Windows itself (on
+Custom plays the music files in `plugins\gta6-custom-radio\music\` (MP3, FLAC, WAV, OGG, MP4, M4A, AAC, WMA).
+MP4 videos work too: Custom plays their sound. MP4, M4A, AAC and WMA are decoded by Windows itself (on
 Windows "N" editions that needs Microsoft's free Media Feature Pack).
 Sub-folders are scanned too. Restart the game after adding music, because the folder is read at startup.
 With ViceMods 6, the music folder is somewhere else; see [ViceMods 6](#vicemods-6).
 
+The song that plays can be deleted or moved while it plays; it plays to its end first.
+
 Song names come from the files' own tags (ID3 in MP3, Vorbis comments in FLAC and OGG, INFO or ID3
-in WAV, iTunes-style tags in MP4 and M4A) and show as **Artist - Title**. A file without tags shows its file name instead. The song
+in WAV, iTunes-style tags in MP4 and M4A, the tags Windows shows in Explorer for WMA) and show as **Artist - Title**. A file without tags shows its file name instead. The song
 playing on Custom is shown on the radio wheel under the station name, on the wheel's own title and
 artist lines like the game's stations (see `song_lines`), and written to `radio.log`.
 
@@ -381,6 +384,7 @@ with `;` are comments.
 | `station_icon` | `0` | Logo on the wheel. `0` = default, `1`-`22` = use the logo of that wheel station (copied, that station keeps its own). The numbers follow the game's internal station order, so try a few. `-1` = the logo of Thrillbilly Mud Club Radio, a hidden station that is not on the wheel, so no other station shows the same logo; see [Your own logo](#your-own-logo). |
 | `custom_logo` | `logo.png` | Your own logo for Custom: a picture with this name in `plugins\gta6-custom-radio\`. If the file is there, it replaces `station_icon`; empty = off. See [Your own logo](#your-own-logo). |
 | `volume` | `35` | Starting volume, `0`-`100`. |
+| `radio_clock` | `0` | `1` = Custom keeps "playing" while you're away (another station, radio off, out of range), like the game's stations: when you come back, it has moved on by that much time, into later songs if needed. Pausing it yourself, the pause menu and loading screens don't count. Works for Local Music and YouTube, and each source keeps its own clock: switch to another source and back, and the first has moved on too. Not for Spotify / Apple Music: the app plays on its own, and Custom only pauses and resumes it. `0` = it waits where you left it. |
 | `shuffle` | `1` | `1` = play Local Music in random order (each song once before any repeats), `0` = folder order. |
 | `pause_when_unfocused` | `1` | `1` = pause when you switch away from the game window. |
 | `play_outside_car` | `1` | `1` = Custom stays on after you get out of the car and fades with distance. |
@@ -570,7 +574,7 @@ The plugin ends up in `build\modules\Release\gta6-custom-radio.asi`.
 
 | Folder | Contents |
 | :--- | :--- |
-| `src/` | The plugin: music player, radio-wheel station, text and audio-data hooks, settings |
+| `src/` | The plugin: music player, radio-wheel station, text and audio-data hooks, settings. M4A, AAC and WMA are decoded by Windows' own Media Foundation (`mf_audio.cpp`) |
 | `third_party/` | dr_mp3, dr_flac, dr_wav (David Reid) and stb_vorbis (Sean Barrett), public domain / MIT-0, as shipped with GTA6-FM |
 | `package/` | The files that go into the release zip next to the built plugin |
 | [`tools/`](tools/README.md) | Release data generators; not needed to build or install the plugin |

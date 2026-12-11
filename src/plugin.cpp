@@ -14,7 +14,7 @@
 //
 // Files (created on first run next to the plugin):   plugins\gta6-custom-radio\
 //   radio.ini     settings + key/button bindings
-//   music\        your own mp3 / flac / wav / ogg / mp4 / m4a / aac files (sub-folders scanned)
+//   music\        your own mp3 / flac / wav / ogg / mp4 / m4a / aac / wma files (sub-folders scanned)
 //   logo.png      optional: Custom's logo on the wheel (see custom_logo.cpp)
 //   radio.log     this plugin's log (also mirrored into vise.log)
 
@@ -105,6 +105,7 @@ struct Config {
     std::string custom_logo = "logo.png";   // picture in the data folder; shown as Custom's logo if it exists
     bool mute_game_radio = true;
     bool shuffle = true;
+    bool radio_clock = false;
     int  volume = 35;
     int  start_station = 0;
     bool pause_unfocused = true;
@@ -233,6 +234,9 @@ const char kDefaultIni[] =
     "; silence the car's own radio while Custom is on\n"
     "mute_game_radio=1\n"
     "shuffle=1\n"
+    "; Radio clock: 1 = Custom keeps \"playing\" while you're away (another station, radio off, out of\n"
+    "; range); when you come back you hear where it got to, like the game's stations. 0 = it waits.\n"
+    "radio_clock=0\n"
     "volume=35\n"
     "pause_when_unfocused=1\n"
     "; wheel mode: 1 = show the song title and artist on the radio wheel's own song lines\n"
@@ -517,6 +521,7 @@ Config load_config(const std::wstring& path)
         else if (k == "CUSTOM_LOGO") c.custom_logo = v;
         else if (k == "MUTE_GAME_RADIO") c.mute_game_radio = atoi(v.c_str()) != 0;
         else if (k == "SHUFFLE") c.shuffle = atoi(v.c_str()) != 0;
+        else if (k == "RADIO_CLOCK") c.radio_clock = atoi(v.c_str()) != 0;
         else if (k == "VOLUME") c.volume = atoi(v.c_str());
         else if (k == "START_STATION") c.start_station = atoi(v.c_str());
         else if (k == "PAUSE_WHEN_UNFOCUSED") c.pause_unfocused = atoi(v.c_str()) != 0;
@@ -703,7 +708,7 @@ void scan_music(const std::wstring& dir, std::vector<std::wstring>& out, int dep
         }
         std::wstring l = name;
         for (auto& c : l) c = (wchar_t)towlower(c);
-        for (const wchar_t* ext : {L".mp3", L".flac", L".wav", L".ogg", L".mp4", L".m4a", L".aac"}) {
+        for (const wchar_t* ext : {L".mp3", L".flac", L".wav", L".ogg", L".mp4", L".m4a", L".aac", L".wma"}) {
             const size_t n = wcslen(ext);
             if (l.size() > n && l.compare(l.size() - n, n, ext) == 0) { out.push_back(full); break; }
         }
@@ -1546,6 +1551,7 @@ void VISE_CALL on_tick(void*, double dt)
     const bool heard = g_game_sound && (fm::game_audio_custom_heard(1500) || (g_custom_speaker_near && !in_vehicle));
     const bool active = ((selected && in_vehicle) || outside || heard) && !g_user_paused && !g_game_paused &&
                         (focused || !g_cfg.pause_unfocused);
+    g_engine.set_clock_running(!g_user_paused && !g_game_paused && (focused || !g_cfg.pause_unfocused));
     // Custom tuned near you (your car, or a speaker), whether playing or paused.
     // (A speaker or car radio on Custom within 40 m counts too, before its song is recognized.)
     g_custom_here = (selected && in_vehicle) || outside || heard || (g_game_sound && g_custom_speaker_near);
@@ -1709,6 +1715,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         fm::level_start(&logf, dir, lc, files);
     }
     g_engine.start(&logf, std::move(stations), std::move(files), g_cfg.shuffle, g_cfg.volume, start);
+    g_engine.set_radio_clock(g_cfg.radio_clock);
     if (g_cfg.spotify || g_cfg.apple_music) {
         fm::SpotifyConfig sc;
         sc.player = g_cfg.spotify_player;

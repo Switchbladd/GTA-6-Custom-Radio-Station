@@ -1,7 +1,9 @@
-// Decodes the MP4 test files with Media Foundation the way the mod does, and checks the results.
+// Decodes the MP4 and WMA test files with Media Foundation the way the mod does, and checks the results.
 // Usage: gta6cr_tests <folder with the test files>
 #include "../src/loudness.hpp"
 #include "../src/mf_audio.hpp"
+#include "../src/share_open.h"
+#include "../src/shell_tags.hpp"
 #include "../src/tags.hpp"
 
 #include <windows.h>
@@ -69,11 +71,48 @@ int main(int argc, char** argv)
         CHECK(t.title == "Mp4 Song" && t.artist == "Mp4 Band", "title / artist");
         CHECK(std::fabs(t.rg_track + 3.5f) < 0.01f && std::fabs(t.rg_album - 1.25f) < 0.01f, "replaygain");
     }
+    test_file(dir, {L"stereo-44k.wma", 44100, 2, 4.0, -33.75});
+    {
+        printf("stereo-44k.wma tags (Windows' own)\n");
+        std::string title, artist;
+        double secs = 0;
+        fm::shell_tags(dir + L"\\stereo-44k.wma", title, artist, secs);
+        printf("  '%s' by '%s'\n", title.c_str(), artist.c_str());
+        CHECK(title == "Wma Song" && artist == "Wma Band", "title / artist");
+    }
+    {
+        // The song that plays can be deleted (or moved): a copy is opened the way the decoders open
+        // files, deleted, and still read to its end.
+        printf("deleting a file while it's open\n");
+        wchar_t tmp[MAX_PATH];
+        GetTempPathW(MAX_PATH, tmp);
+        const std::wstring copy = std::wstring(tmp) + L"gta6cr-delete-test.m4a";
+        CHECK(CopyFileW((dir + L"\\stereo-44k.m4a").c_str(), copy.c_str(), FALSE), "copy");
+        FILE* fp = fm_wfopen_shared(copy.c_str());
+        CHECK(fp != nullptr, "open shared");
+        {
+            fm::MfAudioFile f;
+            CHECK(f.open(copy), "open with Media Foundation");
+            CHECK(DeleteFileW(copy.c_str()), "delete while open (error %lu)", GetLastError());
+            if (fp) {
+                char b[4096];
+                size_t n = 0;
+                for (size_t r; (r = fread(b, 1, sizeof b, fp)) > 0;) n += r;
+                fclose(fp);
+                CHECK(n > 0, "read after delete");
+            }
+            std::vector<int16_t> buf(4096 * 2);
+            uint64_t total = 0;
+            for (size_t r; (r = f.read(buf.data(), 4096)) > 0;) total += r;
+            CHECK(total > 0, "decode after delete");
+        }
+        CHECK(GetFileAttributesW(copy.c_str()) == INVALID_FILE_ATTRIBUTES, "gone once closed");
+    }
     {
         fm::MfAudioFile f;
         CHECK(!f.open(dir + L"\\does-not-exist.m4a"), "a missing file must not open");
     }
     CoUninitialize();
-    printf(g_fail ? "%d check(s) failed\n" : "all MP4 checks passed\n", g_fail);
+    printf(g_fail ? "%d check(s) failed\n" : "all MP4 / WMA checks passed\n", g_fail);
     return g_fail ? 1 : 0;
 }
