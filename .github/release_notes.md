@@ -1,5 +1,40 @@
 GTA6 Custom Radio adds your own **Custom** station to GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
-Play your own music (MP3, FLAC, WAV, OGG, MP4 / M4A / AAC), YouTube / YouTube Music playlists, or Spotify on it.
+Play your own music (MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), YouTube / YouTube Music playlists, your Plex server, or Spotify on it.
+
+### New in 1.6.0
+
+- **Plex Media Server.** Your Plex music playlists (or your whole Plex music library) become music sources
+  on Custom, with each song's title and artist on the wheel. Songs come from your server in their own
+  format and play like your own files, with song loudness and the in-game sound. Start the game once, then
+  fill in `server=` and `token=` in the new `plex.txt` (it says how to find your token) and restart. See
+  "Plex" in `README.txt`. Issue #18, requested by Azzhoe.
+- **Spotify plays through the game again.** It was heard straight from Windows, at full volume, with no
+  muffling when the car door closes and no fading with distance. Spotify opens a new sound stream when it
+  starts playing, and the mod only turned down the one it found first; it now keeps every one of them
+  turned down, on every output device. Issue #22, reported by grayvoices.
+- **Add and remove music while you play.** Songs copied into the `music` folder join Custom a few seconds
+  later, and songs deleted from it drop out (the song that plays can be deleted too: it plays to its end).
+  Edits to `youtube.txt` count right away as well: a link you put in becomes a source, and a link you take
+  out leaves Custom. Thanks to Switchbladd (PR #20, PR #19).
+- **"Now playing" card.** When you skip to the next or previous song, the song and its artist show for a
+  few seconds at the bottom left, above the vehicle's name. `now_playing=2` shows it for every new song,
+  `0` turns it off.
+- **A louder, better volume range.** The default volume is now 90, about as loud as the game's own
+  stations (it was 35, far below them), and every step of the slider changes the loudness evenly. If your
+  `radio.ini` still says `volume=35`, change it to `volume=90`. Issue #21, reported by Switchbladd.
+- **Controllers on Larp 1.3.** Larp 1.3 reads controllers itself (through SDL3), so the mod's controller
+  buttons did nothing there; it now reads them the same way. Every connected Xbox controller counts too,
+  not only the first.
+- **WMA files, the Spotify web player, and the Radio clock** (thanks to Switchbladd, PR #19). WMA songs play
+  from the `music` folder; the Spotify web player is found reliably; and with `radio_clock=1`, Custom's
+  music "keeps playing" while you listen to something else, so coming back skips ahead like a real station.
+- **No more crash when Spotify or another player closes or changes song at a bad moment** (thanks to
+  Mbappinho, PR #23).
+- **YouTube songs start faster:** Custom downloads the next one ahead (thanks to Switchbladd, PR #20).
+
+**Updating from 1.5.x:** replace `gta6-custom-radio.asi`, or run the installer. The new settings are added
+to your `radio.ini` automatically. The add-link key (`key_add_youtube`) is gone: put links in `youtube.txt`
+instead, also while you play.
 
 ### New in 1.5.1
 

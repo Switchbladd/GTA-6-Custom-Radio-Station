@@ -29,8 +29,9 @@ It runs on **VISE** by letilav0: https://github.com/letilav0/VISE
 | [letilav0](https://github.com/letilav0) | [VISE](https://github.com/letilav0/VISE): the script extender and SDK the mod runs on |
 | [kunaiss](https://github.com/kunaiss) | GTA6 Custom Radio: the PC/VISE port |
 | [gcardoso93](https://github.com/gcardoso93) | Song title and artist on the radio wheel, the fix for a crash after loading a save, and YouTube songs that aren't downloaded yet playing again (HTTP 403), with a faster start and scrubbing |
-| [Switchbladd](https://github.com/Switchbladd) | Your own logo, in-game audio, world radios and speakers, Spotify through the game, direct PlayStation controller support, other cars and places playing Custom (`world_genre`), the `music_boost` limiter, WMA files, deleting the song that plays, and the Radio clock |
+| [Switchbladd](https://github.com/Switchbladd) | Your own logo, in-game audio, world radios and speakers, Spotify through the game, direct PlayStation controller support, other cars and places playing Custom (`world_genre`), the `music_boost` limiter, WMA files, deleting the song that plays, the Radio clock, adding music while you play, and the volume curve |
 | [JaredWogan](https://github.com/JaredWogan) | In-game audio on runners that decode sound on their own threads, such as vodka |
+| [Mbappinho](https://github.com/Mbappinho) | The fix for a crash when a media player hands back an empty session |
 
 ---
 
