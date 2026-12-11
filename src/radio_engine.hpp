@@ -108,7 +108,7 @@ private:
     std::thread thread_;
     std::atomic<bool> quit_{false};
     std::atomic<bool> playing_{false};
-    std::atomic<int>  volume_{35};
+    std::atomic<int>  volume_{90};
     std::atomic<float> gain_{1.0f};
     std::atomic<bool> game_feed_{false};
     mutable std::mutex spatial_mx_;

@@ -377,8 +377,9 @@ General
       Square, ideally 256x256 (PNG, JPG, BMP, GIF, TIFF; other sizes are resized). If the
       file is there, Custom shows it; restart the game after changing it. Empty = off.
 
-  volume   (default: 35)
-      Starting volume, 0-100.
+  volume   (default: 90)
+      Starting volume, 0-100. About 90 is as loud as the game's own stations, 100 as loud as a
+      song gets cleanly; each halving of the number is about half as loud.
 
   shuffle   (default: 1)
       1 = play Local Music in random order (each song once before any repeats), 0 = folder

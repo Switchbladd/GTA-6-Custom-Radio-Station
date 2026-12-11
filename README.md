@@ -393,7 +393,7 @@ with `;` are comments.
 | `station_name` | `Custom` | The name shown on the radio wheel. |
 | `station_icon` | `0` | Logo on the wheel. `0` = default, `1`-`22` = use the logo of that wheel station (copied, that station keeps its own). The numbers follow the game's internal station order, so try a few. `-1` = the logo of Thrillbilly Mud Club Radio, a hidden station that is not on the wheel, so no other station shows the same logo; see [Your own logo](#your-own-logo). |
 | `custom_logo` | `logo.png` | Your own logo for Custom: a picture with this name in `plugins\gta6-custom-radio\`. If the file is there, it replaces `station_icon`; empty = off. See [Your own logo](#your-own-logo). |
-| `volume` | `35` | Starting volume, `0`-`100`. |
+| `volume` | `90` | Starting volume, `0`-`100`. About `90` is as loud as the game's own stations, `100` as loud as a song gets cleanly; each halving of the number is about half as loud. |
 | `radio_clock` | `0` | `1` = Custom keeps "playing" while you're away (another station, radio off, out of range), like the game's stations: when you come back, it has moved on by that much time, into later songs if needed. Pausing it yourself, the pause menu and loading screens don't count. Works for Local Music and YouTube, and each source keeps its own clock: switch to another source and back, and the first has moved on too. Not for Spotify / Apple Music: the app plays on its own, and Custom only pauses and resumes it. `0` = it waits where you left it. |
 | `shuffle` | `1` | `1` = play Local Music in random order (each song once before any repeats), `0` = folder order. |
 | `pause_when_unfocused` | `1` | `1` = pause when you switch away from the game window. |

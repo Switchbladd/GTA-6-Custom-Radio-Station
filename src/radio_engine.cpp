@@ -41,6 +41,16 @@ extern "C" {
 namespace fm {
 namespace {
 
+// Volume 0-100 -> gain (issue #21). 100 is as loud as a song gets cleanly through the game (the music_boost
+// limiter barely works there), about 90 matches the game's own stations, and each halving of the number is
+// about 10 dB. Up to 70 it's within 1-2 dB of the old curve (volume / 100) squared.
+float volume_gain(int volume)
+{
+    const float v = std::clamp(volume, 0, 100) / 100.0f;
+    return 0.79f * std::pow(v, 1.66f);
+}
+
+
 std::string narrow(const std::wstring& w)
 {
     if (w.empty())
@@ -628,8 +638,8 @@ public:
     void submit(size_t frames, int volume, float extra = 1.0f, const SpatialParams& sp = {})
     {
         if (!cur_) return;
-        // Perceptual curve: volume 0..100 -> gain 0..1 squared; extra is ramped across the buffer.
-        const float g = (volume / 100.0f) * (volume / 100.0f);
+        // Perceptual curve (volume_gain); extra is ramped across the buffer.
+        const float g = std::min(1.0f, volume_gain(volume));
         const size_t n = frames * ch_;
         const float from = last_extra_, step = frames ? (extra - from) / (float)frames : 0.f;
         auto gain_at = [&](size_t f) { return g * (from + step * (float)f); };
@@ -982,12 +992,12 @@ void RadioEngine::worker()
             if (src) { remember(); src.reset(); out.flush(); src_gen = -1; src_station = -1; }
             if (was_playing) { out.pause(); was_playing = false; }
             spotify_set_playing(playing_ && GetTickCount64() - hb_ms_.load() <= 300);
-            const float v = volume_.load() / 100.0f;
+            const float v = volume_gain(volume_.load());
             // Through the game: Spotify's sound is recorded and fed to Custom like local music, and the app
             // itself is turned down so it isn't heard directly. If recording doesn't work, it plays directly.
             const bool feed = game_feed_.load() && media == 1;   // only the Spotify app can be recorded
-            spotcap_set(feed, v * v);
-            spotify_set_volume(feed && !spotcap_failed() ? kSpotifyQuietVolume : v * v * gain_.load());
+            spotcap_set(feed, v);
+            spotify_set_volume(feed && !spotcap_failed() ? kSpotifyQuietVolume : std::min(1.0f, v * gain_.load()));
             const SpotifyState sp = spotify_state();
             const char* app = media == 2 ? "Apple Music" : "Spotify";
             if (sp.target != media) {
@@ -1368,8 +1378,8 @@ void RadioEngine::worker()
         }
         if (got > 0) {
             if (game_feed_.load()) {
-                const float v = volume_.load() / 100.0f;
-                game_feed_push(buf, got, src->rate, v * v);
+                const float v = volume_gain(volume_.load());
+                game_feed_push(buf, got, src->rate, v);
                 out.submit(got, 0, 0.0f);   // silent: the output only keeps time
             } else {
                 out.submit(got, volume_.load(), gain_.load(), spatial());

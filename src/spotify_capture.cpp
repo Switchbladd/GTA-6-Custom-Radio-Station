@@ -71,43 +71,50 @@ DWORD spotify_root()
     return 0;
 }
 
-// Spotify's current mixer volume on the default output (the loudest of its sessions; 0 when muted).
-// With set >= 0, sets every Spotify session to that volume instead.
+// Spotify's current mixer volume (the loudest of its sessions on any output device; 0 when muted, -1 when
+// Spotify has no sound session anywhere). With set >= 0, sets every Spotify session to that volume instead.
+// Every device counts: Windows can send Spotify to a device of its own, not the default one.
 float spotify_mixer_volume(float set = -1.f)
 {
     float best = -1.f;
     ComPtr<IMMDeviceEnumerator> en;
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&en)))) return best;
-    ComPtr<IMMDevice> dev;
-    if (FAILED(en->GetDefaultAudioEndpoint(eRender, eMultimedia, &dev))) return best;
-    ComPtr<IAudioSessionManager2> mgr;
-    if (FAILED(dev->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr, &mgr))) return best;
-    ComPtr<IAudioSessionEnumerator> list;
-    if (FAILED(mgr->GetSessionEnumerator(&list))) return best;
-    int n = 0;
-    list->GetCount(&n);
-    for (int i = 0; i < n; ++i) {
-        ComPtr<IAudioSessionControl> c;
-        ComPtr<IAudioSessionControl2> c2;
-        if (FAILED(list->GetSession(i, &c)) || FAILED(c.As(&c2))) continue;
-        DWORD pid = 0;
-        c2->GetProcessId(&pid);
-        wchar_t path[MAX_PATH] = {};
-        if (HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
-            DWORD len = MAX_PATH;
-            QueryFullProcessImageNameW(h, 0, path, &len);
-            CloseHandle(h);
+    ComPtr<IMMDeviceCollection> devs;
+    if (FAILED(en->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &devs))) return best;
+    UINT ndev = 0;
+    devs->GetCount(&ndev);
+    for (UINT d = 0; d < ndev; ++d) {
+        ComPtr<IMMDevice> dev;
+        if (FAILED(devs->Item(d, &dev))) continue;
+        ComPtr<IAudioSessionManager2> mgr;
+        if (FAILED(dev->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr, &mgr))) continue;
+        ComPtr<IAudioSessionEnumerator> list;
+        if (FAILED(mgr->GetSessionEnumerator(&list))) continue;
+        int n = 0;
+        list->GetCount(&n);
+        for (int i = 0; i < n; ++i) {
+            ComPtr<IAudioSessionControl> c;
+            ComPtr<IAudioSessionControl2> c2;
+            if (FAILED(list->GetSession(i, &c)) || FAILED(c.As(&c2))) continue;
+            DWORD pid = 0;
+            c2->GetProcessId(&pid);
+            wchar_t path[MAX_PATH] = {};
+            if (HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+                DWORD len = MAX_PATH;
+                QueryFullProcessImageNameW(h, 0, path, &len);
+                CloseHandle(h);
+            }
+            const wchar_t* name = wcsrchr(path, L'\\');
+            if (!name || _wcsicmp(name + 1, L"Spotify.exe")) continue;
+            ComPtr<ISimpleAudioVolume> vol;
+            if (FAILED(c.As(&vol))) continue;
+            if (set >= 0.f) vol->SetMasterVolume(set, nullptr);
+            float v = 0.f;
+            BOOL mute = FALSE;
+            vol->GetMasterVolume(&v);
+            vol->GetMute(&mute);
+            best = std::max(best, mute ? 0.f : v);
         }
-        const wchar_t* name = wcsrchr(path, L'\\');
-        if (!name || _wcsicmp(name + 1, L"Spotify.exe")) continue;
-        ComPtr<ISimpleAudioVolume> vol;
-        if (FAILED(c.As(&vol))) continue;
-        if (set >= 0.f) vol->SetMasterVolume(set, nullptr);
-        float v = 0.f;
-        BOOL mute = FALSE;
-        vol->GetMasterVolume(&v);
-        vol->GetMute(&mute);
-        best = std::max(best, mute ? 0.f : v);
     }
     return best;
 }
@@ -165,7 +172,8 @@ void run()
     DWORD pid = 0;
     ULONGLONG retry_at = 0, vol_at = 0;
     float vol = -1.f;
-    bool told_fail = false, told_ok = false;
+    bool told_fail = false, told_ok = false, told_lost = false;
+    ULONGLONG lost_since = 0;
     std::vector<int16_t> pcm;
     double lvl_ms = -1.0;   // Spotify's recent loudness (mean square), -1 = not measured yet
     double agc = 4.0;       // gain towards a normal music level (starts at +12 dB)
@@ -230,7 +238,18 @@ void run()
         }
         // Spotify's actual mixer volume: the recording is turned back up by it. Only while it really is
         // turned down (never a loud burst while the volume changes).
-        if (now >= vol_at) { vol_at = now + 200; vol = spotify_mixer_volume(); }
+        if (now >= vol_at) {
+            vol_at = now + 200;
+            vol = spotify_mixer_volume();
+            // Recording, but no Spotify sound anywhere for a while: say so once (it plays nowhere the mod can see).
+            if (vol >= 0.f) { lost_since = 0; told_lost = false; }
+            else if (!lost_since) lost_since = now;
+            else if (!told_lost && now - lost_since > 8000 && g_log) {
+                g_log("spotify: Spotify has no sound on any output device the mod can see (is it playing? a "
+                      "device of its own in Windows' volume mixer?)");
+                told_lost = true;
+            }
+        }
         Sleep(10);
         UINT32 pkt = 0;
         while (SUCCEEDED(cap->GetNextPacketSize(&pkt)) && pkt) {

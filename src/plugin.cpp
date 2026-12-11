@@ -108,7 +108,7 @@ struct Config {
     bool mute_game_radio = true;
     bool shuffle = true;
     bool radio_clock = false;
-    int  volume = 35;
+    int  volume = 90;
     int  start_station = 0;
     bool pause_unfocused = true;
     bool show_song = true;               // put the song playing on Custom in its wheel label
@@ -241,7 +241,7 @@ const char kDefaultIni[] =
     "; Radio clock: 1 = Custom keeps \"playing\" while you're away (another station, radio off, out of\n"
     "; range); when you come back you hear where it got to, like the game's stations. 0 = it waits.\n"
     "radio_clock=0\n"
-    "volume=35\n"
+    "volume=90\n"
     "pause_when_unfocused=1\n"
     "; wheel mode: 1 = show the song title and artist on the radio wheel's own song lines\n"
     "; (the smaller text under the station name), like the game's stations. Needs custom_text=1.\n"
@@ -834,6 +834,87 @@ int g_radio_on_last = -1;
 
 bool g_pad_sony = false, g_pad_xinput = false;   // controllers seen in the last poll
 
+// ---- controllers through the runner's SDL3 (Larp 1.3+) -------------------------------------
+// Larp 1.3 reads controllers with SDL3, and inside the game XInput then reports none. The runner's
+// SDL3.dll is already loaded and has the pads open: their state is read with SDL's own getters (no hook,
+// nothing opened or changed), the way other mods do on Larp.
+struct SdlPads {
+    using GetGamepadsFn = uint32_t* (__cdecl*)(int*);
+    using FromIdFn = void* (__cdecl*)(uint32_t);
+    using ButtonFn = bool (__cdecl*)(void*, int);
+    using AxisFn = int16_t (__cdecl*)(void*, int);
+    using TypeFn = int (__cdecl*)(void*);
+    using FreeFn = void (__cdecl*)(void*);
+    GetGamepadsFn get_gamepads = nullptr;
+    FromIdFn from_id = nullptr;
+    ButtonFn button = nullptr;
+    AxisFn axis = nullptr;
+    TypeFn type = nullptr;
+    FreeFn sdl_free = nullptr;
+    bool tried = false, ok = false, told = false;
+    std::vector<uint32_t> ids;
+    unsigned long long ids_at = 0;
+
+    void init()
+    {
+        tried = true;
+        HMODULE m = GetModuleHandleW(L"SDL3.dll");
+        if (!m) return;
+        get_gamepads = reinterpret_cast<GetGamepadsFn>(GetProcAddress(m, "SDL_GetGamepads"));
+        from_id = reinterpret_cast<FromIdFn>(GetProcAddress(m, "SDL_GetGamepadFromID"));
+        button = reinterpret_cast<ButtonFn>(GetProcAddress(m, "SDL_GetGamepadButton"));
+        axis = reinterpret_cast<AxisFn>(GetProcAddress(m, "SDL_GetGamepadAxis"));
+        type = reinterpret_cast<TypeFn>(GetProcAddress(m, "SDL_GetGamepadType"));
+        sdl_free = reinterpret_cast<FreeFn>(GetProcAddress(m, "SDL_free"));
+        ok = get_gamepads && from_id && button && axis && sdl_free;
+    }
+
+    // Buttons (XInput bits), triggers 0-255; *sony = a PlayStation pad. False when there's no SDL pad.
+    bool read(uint16_t* out, uint8_t* lt, uint8_t* rt, bool* sony)
+    {
+        if (!tried || (!ok && GetTickCount64() - ids_at > 5000)) {   // SDL3 may load after the plugin
+            ids_at = GetTickCount64();
+            init();
+        }
+        if (!ok) return false;
+        const unsigned long long now = GetTickCount64();
+        if (now - ids_at > 500 || ids.empty()) {
+            ids_at = now;
+            ids.clear();
+            int n = 0;
+            if (uint32_t* list = get_gamepads(&n)) {
+                ids.assign(list, list + std::max(0, n));
+                sdl_free(list);
+            }
+        }
+        bool any = false;
+        // SDL_GamepadButton: south, east, west, north, back, guide, start, left stick, right stick,
+        // left shoulder, right shoulder, d-pad up, down, left, right. Positions, so Cross = A on both pads.
+        static const uint16_t kMap[15] = {XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X, XINPUT_GAMEPAD_Y,
+                                          XINPUT_GAMEPAD_BACK, 0, XINPUT_GAMEPAD_START, XINPUT_GAMEPAD_LEFT_THUMB,
+                                          XINPUT_GAMEPAD_RIGHT_THUMB, XINPUT_GAMEPAD_LEFT_SHOULDER,
+                                          XINPUT_GAMEPAD_RIGHT_SHOULDER, XINPUT_GAMEPAD_DPAD_UP,
+                                          XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT};
+        for (uint32_t id : ids) {
+            void* pad = from_id(id);   // only pads the runner has open; never opens one itself
+            if (!pad) continue;
+            any = true;
+            for (int i = 0; i < 15; ++i)
+                if (kMap[i] && button(pad, i)) *out |= kMap[i];
+            *lt = std::max<uint8_t>(*lt, (uint8_t)(std::max<int>(0, axis(pad, 4)) * 255 / 32767));
+            *rt = std::max<uint8_t>(*rt, (uint8_t)(std::max<int>(0, axis(pad, 5)) * 255 / 32767));
+            // SDL_GamepadType: 4 = PS3, 5 = PS4, 6 = PS5.
+            if (type) { const int t = type(pad); if (t >= 4 && t <= 6) *sony = true; }
+        }
+        if (any && !told) {
+            told = true;
+            logf("controller: reading %zu controller(s) through the runner's SDL3", ids.size());
+        }
+        return any;
+    }
+};
+SdlPads g_sdl_pads;
+
 void poll_pad()
 {
     g_pad_prev = g_pad_now;
@@ -843,23 +924,34 @@ void poll_pad()
     uint8_t lt = 0, rt = 0;
     g_pad_sony = fm::ds_pad_state(&b, &lt, &rt);
     g_pad_xinput = false;
+    // Every connected XInput controller counts: a virtual one (vise-mnk, bundled with VISE) in the first
+    // slot would otherwise hide the real one.
     for (DWORD i = 0; g_xinput && i < 4; ++i) {
         XINPUT_STATE st{};
         if (g_xinput(i, &st) == ERROR_SUCCESS) {
             g_pad_xinput = true;
-            g_pad_now = st.Gamepad.wButtons;
-            g_lt = st.Gamepad.bLeftTrigger;
-            g_rt = st.Gamepad.bRightTrigger;
-            break;
+            g_pad_now |= st.Gamepad.wButtons;
+            g_lt = std::max(g_lt, st.Gamepad.bLeftTrigger);
+            g_rt = std::max(g_rt, st.Gamepad.bRightTrigger);
         }
     }
-    // The PlayStation controller read directly counts too, even when an Xbox-style controller is there:
-    // a virtual one (vise-mnk, bundled with VISE) would otherwise hide the DualSense from the mod.
+    // The PlayStation controller read directly counts too, even when an Xbox-style controller is there.
     // Under DSX / DS4Windows the same press arrives from both and simply sets the same button.
     if (g_pad_sony) {
         g_pad_now |= b;
         g_lt = std::max(g_lt, lt);
         g_rt = std::max(g_rt, rt);
+    }
+    // Controllers the runner reads with SDL3 (Larp 1.3+), where XInput sees none.
+    uint16_t sb = 0;
+    uint8_t slt = 0, srt = 0;
+    bool ssony = false;
+    if (g_sdl_pads.read(&sb, &slt, &srt, &ssony)) {
+        g_pad_now |= sb;
+        g_lt = std::max(g_lt, slt);
+        g_rt = std::max(g_rt, srt);
+        if (ssony) g_pad_sony = true;
+        else g_pad_xinput = true;
     }
 }
 

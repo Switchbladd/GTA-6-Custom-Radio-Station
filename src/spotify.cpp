@@ -98,15 +98,20 @@ std::vector<std::wstring> mixer_names(const std::wstring& aumid)
     return {L"chrome.exe"};
 }
 
-// Sets (or, with restore, puts back) the volume of the player's audio sessions.
+// Sets (or, with restore, puts back) the volume of the player's audio sessions, on every output device:
+// Windows can send an app to a device of its own (Settings > Sound > Volume mixer), not the default one.
 void set_mixer_volume(const std::vector<std::wstring>& names, float v, bool unmute = false)
 {
     IMMDeviceEnumerator* en = nullptr;
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
                                 reinterpret_cast<void**>(&en))))
         return;
-    IMMDevice* dev = nullptr;
-    if (SUCCEEDED(en->GetDefaultAudioEndpoint(eRender, eMultimedia, &dev))) {
+    IMMDeviceCollection* devs = nullptr;
+    UINT ndev = 0;
+    if (SUCCEEDED(en->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &devs))) devs->GetCount(&ndev);
+    for (UINT d = 0; d < ndev; ++d) {
+        IMMDevice* dev = nullptr;
+        if (FAILED(devs->Item(d, &dev))) continue;
         IAudioSessionManager2* mgr = nullptr;
         if (SUCCEEDED(dev->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&mgr)))) {
             IAudioSessionEnumerator* list = nullptr;
@@ -146,6 +151,7 @@ void set_mixer_volume(const std::vector<std::wstring>& names, float v, bool unmu
         }
         dev->Release();
     }
+    if (devs) devs->Release();
     en->Release();
 }
 
