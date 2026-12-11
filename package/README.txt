@@ -537,6 +537,16 @@ Radio wheel
   vol_bar_seconds   (default: 2)
       How long the volume bar stays after the last press before it fades.
 
+  now_playing   (default: 1)
+      "Now playing" card with the song and its artist, bottom left above the vehicle's name:
+      1 = when you skip to the next or previous song, 2 = every new song, 0 = off.
+
+  now_playing_seconds   (default: 4)
+      How long the card stays before it fades.
+
+  now_playing_x, now_playing_y   (default: 0.0165, 0.695)
+      The card's left edge and bottom edge, as fractions of the window.
+
 Music sources, YouTube and Spotify
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

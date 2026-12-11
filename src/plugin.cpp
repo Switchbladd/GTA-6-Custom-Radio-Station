@@ -145,6 +145,8 @@ struct Config {
     int  game_radio_volume = 100;                     // game stations, 0..100
     float vol_bar_height = 0.085f;
     float vol_bar_seconds = 2.0f;
+    int   now_playing = 1;                           // "Now playing" card: 0 off, 1 after a skip, 2 every song
+    float now_playing_seconds = 4.0f, now_playing_x = 0.0165f, now_playing_y = 0.695f;
     int  media_slider = 1;                            // which game volume slider is Media (radio)
     bool play_outside = true;                         // keep playing from the car after getting out
     float outside_range = 35.0f;                      // metres until it fades out
@@ -316,6 +318,14 @@ const char kDefaultIni[] =
     "game_radio_volume=100\n"
     "vol_bar_height=0.085\n"
     "vol_bar_seconds=2\n"
+    ";\n"
+    "; \"Now playing\" card with the song and its artist, bottom left above the vehicle's name, for\n"
+    "; now_playing_seconds: 1 = when you skip to the next or previous song, 2 = every new song, 0 = off.\n"
+    "; now_playing_x / now_playing_y = its left edge / bottom edge, fractions of the game window.\n"
+    "now_playing=1\n"
+    "now_playing_seconds=4\n"
+    "now_playing_x=0.0165\n"
+    "now_playing_y=0.695\n"
     ";\n"
     "; [own player] the next settings only matter with game_sound=0; otherwise the game's own sound\n"
     "; does all of this (outside the car, speakers in the world, direction and muffling).\n"
@@ -602,6 +612,10 @@ Config load_config(const std::wstring& path)
         else if (k == "GAME_RADIO_VOLUME") c.game_radio_volume = std::clamp(atoi(v.c_str()), 0, 100);
         else if (k == "VOL_BAR_HEIGHT") c.vol_bar_height = (float)atof(v.c_str());
         else if (k == "VOL_BAR_SECONDS") c.vol_bar_seconds = (float)atof(v.c_str());
+        else if (k == "NOW_PLAYING") c.now_playing = std::clamp(atoi(v.c_str()), 0, 2);
+        else if (k == "NOW_PLAYING_SECONDS") c.now_playing_seconds = std::clamp((float)atof(v.c_str()), 0.5f, 30.0f);
+        else if (k == "NOW_PLAYING_X") c.now_playing_x = (float)atof(v.c_str());
+        else if (k == "NOW_PLAYING_Y") c.now_playing_y = (float)atof(v.c_str());
         else if (k == "MEDIA_SLIDER") c.media_slider = atoi(v.c_str());
         else if (k == "PLAY_OUTSIDE_CAR") c.play_outside = atoi(v.c_str()) != 0;
         else if (k == "OUTSIDE_RANGE") c.outside_range = (float)atof(v.c_str());
@@ -867,6 +881,11 @@ int g_song_state = 0;                  // progress bar: 0 = not set up, 1 = runn
 bool g_bar_show_last = false;
 
 unsigned long long g_source_ms = 0;    // when the music source was switched (shown on screen briefly)
+// "Now playing" card: the song after a skip (or every song with now_playing=2).
+unsigned long long g_np_skip_ms = 0;   // when you last skipped (0 = not waiting for the next song)
+unsigned long long g_np_card_ms = 0;   // when the card was started
+unsigned g_np_seq = 0;
+std::string g_np_title, g_np_artist;
 vise::NativeHandle g_custom_veh{};     // the car Custom was playing in (kept after getting out)
 bool g_outside_last = false;
 int g_outside_kind = 0;                 // 0 = none, 1 = the car (from outside), 2 = a radio object
@@ -1528,8 +1547,8 @@ void VISE_CALL on_tick(void*, double dt)
     }
 
     if (k_pause && custom_selected_prev) { g_user_paused = !g_user_paused; logf("custom-radio: %s", g_user_paused ? "paused" : "playing"); }
-    if (k_ntrack && custom_selected_prev) { g_engine.next_track(); logf("custom-radio: next track"); }
-    if (k_ptrack && custom_selected_prev) { g_engine.prev_track(); logf("custom-radio: previous track"); }
+    if (k_ntrack && custom_selected_prev) { g_engine.next_track(); g_np_skip_ms = GetTickCount64(); logf("custom-radio: next track"); }
+    if (k_ptrack && custom_selected_prev) { g_engine.prev_track(); g_np_skip_ms = GetTickCount64(); logf("custom-radio: previous track"); }
     if (k_up) { g_engine.change_volume(5); logf("custom-radio: volume %d", g_engine.volume()); }
     if (k_down) { g_engine.change_volume(-5); logf("custom-radio: volume %d", g_engine.volume()); }
 
@@ -1846,7 +1865,7 @@ void VISE_CALL on_tick(void*, double dt)
     g_engine.set_gain(gain);
 
     // Progress bar under the wheel's song lines (overlay window, see overlay.cpp).
-    if (g_cfg.wheel_mode && (g_cfg.song_bar || g_cfg.wheel_volume) && g_song_state == 0 && g_text_state == 2 &&
+    if (g_cfg.wheel_mode && (g_cfg.song_bar || g_cfg.wheel_volume || g_cfg.now_playing) && g_song_state == 0 && g_text_state == 2 &&
         fm::text_hook_ready()) {
         fm::overlay_start(&logf);
         g_song_state = 1;
@@ -1929,6 +1948,40 @@ void VISE_CALL on_tick(void*, double dt)
             o.controls_title = (g_custom_live || speaker) ? "CUSTOM RADIO CONTROLS" : "RADIO CONTROLS";
         }
         o.source_ms = std::max(g_source_ms, g_note_ms);
+        // "Now playing" card: the song that comes after a skip (or any new song, now_playing=2).
+        {
+            const unsigned seq = g_engine.now_playing_seq();
+            const unsigned long long now = GetTickCount64();
+            if (g_np_skip_ms && now - g_np_skip_ms > 20000) g_np_skip_ms = 0;   // nothing came: stop waiting
+            if (seq != g_np_seq) {
+                g_np_seq = seq;
+                const fm::NowPlaying cur = g_engine.now_playing();   // read after seq: at least that new
+                const bool skipped = g_np_skip_ms != 0;
+                g_np_skip_ms = 0;
+                const bool want = g_cfg.now_playing == 2 ? g_custom_live : (g_cfg.now_playing == 1 && skipped);
+                if (want && !cur.text.empty()) {
+                    auto cut = [](std::string t) {   // at most 48 characters (UTF-8)
+                        size_t chars = 0, i = 0;
+                        for (; i < t.size(); ++i) {
+                            if (((unsigned char)t[i] & 0xC0) == 0x80) continue;
+                            if (chars == 48) break;
+                            ++chars;
+                        }
+                        if (i < t.size()) { t.resize(i); while (!t.empty() && t.back() == ' ') t.pop_back(); t += "..."; }
+                        return t;
+                    };
+                    g_np_title = cut(cur.title.empty() ? cur.text : cur.title);
+                    g_np_artist = cut(cur.title.empty() ? std::string() : cur.artist);
+                    g_np_card_ms = now;
+                }
+            }
+        }
+        o.np_title = g_np_title;
+        o.np_artist = g_np_artist;
+        o.np_ms = g_np_card_ms;
+        o.np_hold_s = g_cfg.now_playing_seconds;
+        o.np_x = g_cfg.now_playing_x;
+        o.np_y = g_cfg.now_playing_y;
         const uint32_t c = g_cfg.bar_color;
         o.fill[0] = (uint8_t)(c >> 24); o.fill[1] = (uint8_t)(c >> 16);
         o.fill[2] = (uint8_t)(c >> 8);  o.fill[3] = (uint8_t)c;

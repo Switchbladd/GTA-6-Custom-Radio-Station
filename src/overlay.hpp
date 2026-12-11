@@ -25,6 +25,12 @@ struct OverlayState {
     // short message (e.g. a YouTube link added in game).
     std::string source;
     unsigned long long source_ms = 0;
+    // "Now playing" card after skipping to another song: bottom left, above where the game shows the
+    // vehicle's name. np_x = its left edge, np_y = its bottom edge (fractions of the screen).
+    std::string np_title, np_artist;
+    unsigned long long np_ms = 0;  // GetTickCount64() when it should show (0 = never)
+    float np_hold_s = 4.0f;        // fully visible this long, then fades out over 0.5 s
+    float np_x = 0.0165f, np_y = 0.695f;
     // Controls box (bottom left) while the radio wheel is open: title and (action, buttons) rows.
     bool wheel_open = false;
     bool xbox_names = false;      // button labels: Xbox (LT/RT) instead of PlayStation (L2/R2)

@@ -460,6 +460,9 @@ with `;` are comments.
 | `game_radio_volume` | `100` | Starting volume of the game's radio stations, `0`-`100`. |
 | `vol_bar_height` | `0.085` | Height of the volume bar, as a fraction of the window height. |
 | `vol_bar_seconds` | `2` | How long the volume bar stays after the last press before it fades. |
+| `now_playing` | `1` | "Now playing" card with the song and its artist, bottom left above the vehicle's name: `1` = when you skip to the next or previous song, `2` = every new song, `0` = off. |
+| `now_playing_seconds` | `4` | How long the card stays before it fades. |
+| `now_playing_x`, `now_playing_y` | `0.0165`, `0.695` | The card's left edge and bottom edge, as fractions of the window. |
 
 ### Music sources, YouTube and Spotify
 
