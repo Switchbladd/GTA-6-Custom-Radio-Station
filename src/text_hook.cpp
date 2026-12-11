@@ -85,8 +85,19 @@ bool write_text(uint8_t* str, const std::string& text)
 constexpr uint32_t kWheelOpenLabel = 0x6CE078BDu;
 std::atomic<unsigned long long> g_open_ms{0};
 
+// Dictionaries the game has looked text up in (text_hook_lookup tries them for a label).
+constexpr int kDicts = 8;
+std::atomic<uint32_t> g_dicts[kDicts];
+std::atomic<int> g_ndicts{0};
+
 void* __fastcall detour(uint32_t dict, uint32_t hash)
 {
+    {
+        const int n = g_ndicts.load(std::memory_order_relaxed);
+        bool seen = false;
+        for (int i = 0; i < n && !seen; ++i) seen = g_dicts[i].load(std::memory_order_relaxed) == dict;
+        if (!seen && n < kDicts) { g_dicts[n].store(dict, std::memory_order_relaxed); g_ndicts.store(n + 1, std::memory_order_release); }
+    }
     if (hash == kWheelOpenLabel) g_open_ms.store(GetTickCount64(), std::memory_order_relaxed);
     if (hash == kCustomLabel) {
         if (void* f = g_fake.load()) return f;
@@ -146,7 +157,38 @@ int text_kind(uintptr_t p, char* preview, size_t pn)
     return 0;
 }
 
+void* safe_lookup(uint32_t dict, uint32_t hash)
+{
+    __try { return g_orig(dict, hash); } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
+}
+
 } // namespace
+
+std::string text_hook_lookup(uint32_t hash)
+{
+    if (!g_orig || !hash || !g_kind) return {};
+    void* obj = safe_lookup(0xFFFFFFFFu, hash);   // all dictionaries
+    for (int i = 0, n = g_ndicts.load(std::memory_order_acquire); !obj && i < n; ++i)
+        obj = safe_lookup(g_dicts[i].load(std::memory_order_relaxed), hash);
+    if (!obj) return {};
+    uint64_t p = 0;
+    if (!rd((uintptr_t)obj + 8, &p, 8) || p < 0x10000 || p > 0x7FFFFFFFFFFFull) return {};
+    uint8_t b[512] = {};
+    if (!rd((uintptr_t)p, b, sizeof b - 2)) return {};
+    if (g_kind == 1) {
+        size_t n = 0;
+        while (n < sizeof b - 2 && b[n]) ++n;
+        return std::string(reinterpret_cast<char*>(b), n);
+    }
+    const wchar_t* w = reinterpret_cast<const wchar_t*>(b);
+    size_t n = 0;
+    while (n < (sizeof b - 2) / 2 && w[n]) ++n;
+    if (!n) return {};
+    const int m = WideCharToMultiByte(CP_UTF8, 0, w, (int)n, nullptr, 0, nullptr, nullptr);
+    std::string out(m > 0 ? m : 0, '\0');
+    if (m > 0) WideCharToMultiByte(CP_UTF8, 0, w, (int)n, out.data(), m, nullptr, nullptr);
+    return out;
+}
 
 bool text_hook_install(LogFn L, uint32_t template_label)
 {
