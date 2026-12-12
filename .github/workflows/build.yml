@@ -108,9 +108,14 @@ jobs:
           git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" test-build
 
   installer-test:
+    needs: build
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: GTA6-Custom-Radio
+          path: candidate
 
       - name: Installer parses
         shell: pwsh
@@ -132,7 +137,8 @@ jobs:
           $bin = Join-Path $root 'bin'
           New-Item -ItemType Directory -Force $bin | Out-Null
           Set-Content (Join-Path $bin 'larp.exe') 'test'
-          $cmd = (Resolve-Path installer/Install-GTA6-Custom-Radio.cmd).Path
+          Expand-Archive candidate/GTA6-Custom-Radio.zip candidate
+          $cmd = (Resolve-Path candidate/GTA6-Custom-Radio/Install-GTA6-Custom-Radio.cmd).Path
           function Run($a) { & cmd.exe /c "`"$cmd`" $a"; if ($LASTEXITCODE -ne 0) { throw "installer exit $LASTEXITCODE for: $a" } }
 
           Run "/install `"$root`""
