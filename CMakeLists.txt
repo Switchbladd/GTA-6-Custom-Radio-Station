@@ -14,6 +14,31 @@ if(NOT TARGET vise::sdk_cpp)
     add_library(vise::sdk_cpp ALIAS vise_sdk_local)
 endif()
 
+# Rust static library: only the native pause sidebar and Settings widgets.
+# Keep its CRT and target identical to the x64 VISE plugin.
+find_program(CARGO_EXE cargo REQUIRED)
+set(native_ui "${CMAKE_CURRENT_SOURCE_DIR}/third_party/radio-native")
+set(native_target "${CMAKE_CURRENT_BINARY_DIR}/radio-native")
+set(native_lib "${native_target}/x86_64-pc-windows-msvc/release/radio_native.lib")
+add_custom_command(OUTPUT "${native_lib}"
+    COMMAND "${CMAKE_COMMAND}" -E env "RUSTFLAGS=-C target-feature=+crt-static"
+        "${CARGO_EXE}" build --manifest-path "${native_ui}/Cargo.toml" --locked --release
+        --target-dir "${native_target}" --target x86_64-pc-windows-msvc
+    DEPENDS "${native_ui}/Cargo.toml" "${native_ui}/Cargo.lock" "${native_ui}/src/lib.rs"
+        "${native_ui}/src/native_screen.rs" "${native_ui}/src/pause_entries.rs" "${native_ui}/src/host.rs"
+    VERBATIM)
+add_custom_target(radio_native_build DEPENDS "${native_lib}")
+add_library(radio_native STATIC IMPORTED)
+set_target_properties(radio_native PROPERTIES IMPORTED_LOCATION "${native_lib}")
+add_dependencies(radio_native radio_native_build)
+target_link_libraries(radio_native INTERFACE ws2_32 userenv bcrypt ntdll advapi32 synchronization)
+
+# MinHook v1.3.4, pinned x64 sources (license in third_party/minhook).
+add_library(radio_pause_reader STATIC third_party/minhook/src/buffer.c
+    third_party/minhook/src/hook.c third_party/minhook/src/trampoline.c third_party/minhook/src/hde/hde64.c)
+target_include_directories(radio_pause_reader PUBLIC third_party/minhook/include)
+set_target_properties(radio_pause_reader PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded")
+
 # The repo's own decoders (dr_mp3 / dr_flac / dr_wav / stb_vorbis), compiled as C.
 add_library(gta6fm_decoders STATIC src/decoders_impl.c src/vorbis_impl.c)
 if(MSVC)
@@ -21,11 +46,11 @@ if(MSVC)
     target_compile_definitions(gta6fm_decoders PRIVATE _CRT_SECURE_NO_WARNINGS)
 endif()
 
-add_library(gta6-custom-radio MODULE src/menu_settings.cpp src/plugin.cpp src/custom_logo.cpp src/radio_engine.cpp src/tags.cpp src/wheel_probe.cpp src/wheel_inject.cpp src/text_hook.cpp src/meta_hook.cpp src/song_hook.cpp src/overlay.cpp src/radio_volume_hook.cpp src/radio_objects.cpp src/game_audio.cpp src/ds_pad.cpp src/spotify_capture.cpp src/youtube.cpp src/plex.cpp src/spotify.cpp src/apple_uia.cpp src/world_mix.cpp src/loudness.cpp src/level.cpp src/mf_audio.cpp src/shell_tags.cpp)
+add_library(gta6-custom-radio MODULE src/menu_ui.cpp src/menu_settings.cpp src/plugin.cpp src/menu_pause_row.cpp src/custom_logo.cpp src/radio_engine.cpp src/tags.cpp src/wheel_probe.cpp src/wheel_inject.cpp src/text_hook.cpp src/meta_hook.cpp src/song_hook.cpp src/overlay.cpp src/radio_volume_hook.cpp src/radio_objects.cpp src/game_audio.cpp src/ds_pad.cpp src/spotify_capture.cpp src/youtube.cpp src/plex.cpp src/spotify.cpp src/apple_uia.cpp src/world_mix.cpp src/loudness.cpp src/level.cpp src/mf_audio.cpp src/shell_tags.cpp)
 # Ship the station artwork inside the ASI, never over a user's logo.png.
 configure_file(src/custom_logo.rc.in custom_logo.rc @ONLY)
 target_sources(gta6-custom-radio PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/custom_logo.rc")
-target_link_libraries(gta6-custom-radio PRIVATE vise::sdk_cpp gta6fm_decoders winmm winhttp ole32 gdi32 user32 windowsapp windowscodecs oleaut32 d3d11 dxgi mfplat mfreadwrite mfuuid propsys shell32)
+target_link_libraries(gta6-custom-radio PRIVATE vise::sdk_cpp radio_native radio_pause_reader gta6fm_decoders winmm winhttp ole32 gdi32 user32 windowsapp windowscodecs oleaut32 d3d11 dxgi mfplat mfreadwrite mfuuid propsys shell32)
 target_compile_features(gta6-custom-radio PRIVATE cxx_std_20)
 target_compile_definitions(gta6-custom-radio PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 set_target_properties(gta6-custom-radio PROPERTIES
@@ -37,6 +62,7 @@ set_target_properties(gta6-custom-radio PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules")
 set_target_properties(gta6fm_decoders PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded")
+# The native Settings pane runs inside the plugin. No desktop menu executable is needed.
 if(MSVC)
     target_compile_options(gta6-custom-radio PRIVATE /W3 /permissive- /utf-8)
 endif()

@@ -28,6 +28,7 @@
 #include "song_hook.hpp"
 #include "overlay.hpp"
 #include "menu_settings.hpp"
+#include "menu_pause_row.hpp"
 #include <shellapi.h>
 #include <objbase.h>
 #include "radio_volume_hook.hpp"
@@ -826,9 +827,11 @@ std::wstring g_data_dir;               // plugins\gta6-custom-radio
 // A short message on screen (in the "Source: ..." spot), e.g. about a YouTube link being added.
 std::string g_note;
 unsigned long long g_note_ms = 0;
+fm::menu::Menu g_menu;
 std::string key_label(int);
 void note(const std::string& text)
 {
+    if (g_menu.visible()) g_menu.message = text;
     g_note = text;
     g_note_ms = GetTickCount64();
     logf("custom-radio: %s", text.c_str());
@@ -1740,6 +1743,7 @@ void announce()
 
 int g_game_w = 0, g_game_h = 0;   // the game's output size (0 = unknown)
 
+#include "menu_spotify_live.inc"
 #include "menu_integration.inc"
 
 void VISE_CALL on_tick(void*, double dt)
@@ -1799,9 +1803,14 @@ void VISE_CALL on_tick(void*, double dt)
     const bool in_vehicle = veh.valid();
 
     // Input.
+    // Only the pause sidebar can enter Custom Radio Settings. The game
+    // owns pause and navigation outside drafts. Sample editor input only while active.
     volume_saves.flush(GetTickCount64());
+    const bool native = fm::pause_row::service(native_panel,g_menu.act,g_game_paused,focused);
+    native_editor.tick(native && focused && fm::pause_row::active());
+    // Still sample edges while paused so closing Settings cannot replay them.
     static PlaybackGate playback_gate;
-    const bool input=playback_gate.sample(playback_input_allowed(focused,g_game_paused,false),g_pad_now);
+    const bool input=playback_gate.sample(playback_input_allowed(focused,g_game_paused,native),g_pad_now);
     const bool k_toggle = (g_keys.pressed(g_cfg.key_toggle, focused) || pad_combo(g_cfg.pad_toggle)) && input;
     const bool k_next = (g_keys.pressed(g_cfg.key_next, focused) || pad_combo(g_cfg.pad_next)) && input;
     const bool k_prev = (g_keys.pressed(g_cfg.key_prev, focused) || pad_combo(g_cfg.pad_prev)) && input;
@@ -1935,7 +1944,7 @@ void VISE_CALL on_tick(void*, double dt)
                     fm::meta_hook_set_custom_settings(fm::wheel_custom_settings());
                 }
                 else if (in_vehicle && ++g_wheel_fails == 5)
-                    logf("custom-radio: wheel unavailable; assign key_toggle or pad_toggle in radio.ini");
+                    logf("custom-radio: wheel unavailable; assign or use Toggle Custom Radio in Settings");
             }
         }
     }
@@ -2478,6 +2487,56 @@ std::wstring module_dir()
     return s == std::wstring::npos ? L"." : p.substr(0, s);
 }
 
+// A runner with an integrated script host keeps its profile outside the
+// plugins subdirectory. Never start a second radio alongside its linked copy.
+static bool integrated_radio_off(const std::string& ini){
+    bool off=false;
+    for_each_line(ini,[&](const std::string& line){
+        const auto eq=line.find('=');
+        if(eq==std::string::npos || trim(line.substr(0,eq))!="radio.custom")return;
+        const auto val=upper(trim(line.substr(eq+1)));
+        if(val=="0" || val=="OFF" || val=="FALSE")off=true;
+    });
+    return off;
+}
+// Match the installer's Get-RadioLayout before opening or migrating a profile.
+enum class RadioHost { standalone, integrated, incomplete };
+static bool frontier_build(const std::wstring& file){
+    FILE* f=_wfopen(file.c_str(),L"rb");
+    if(!f)return false;
+    char line[1024];
+    bool match=false;
+    for(int n=0;n<2 && fgets(line,sizeof line,f);++n){
+        std::string s=line;
+        if(s.starts_with("\xef\xbb\xbf"))s.erase(0,3);
+        s=upper(trim(s));
+        if(s=="LARP-FRONTIER" || s.starts_with("LARP-FRONTIER ") ||
+           s.starts_with("LARP-FRONTIER\t") || s.starts_with("(LARP FRONTIER;")){
+            match=true;
+            break;
+        }
+    }
+    fclose(f);
+    return match;
+}
+static RadioHost radio_host_layout(const std::wstring& bin){
+    const auto host=bin+L"\\script-host";
+    const DWORD attrs=GetFileAttributesW(host.c_str());
+    if(attrs==INVALID_FILE_ATTRIBUTES){
+        const DWORD error=GetLastError();
+        if(error!=ERROR_FILE_NOT_FOUND && error!=ERROR_PATH_NOT_FOUND)return RadioHost::incomplete;
+        if(frontier_build(bin+L"\\..\\BUILD.txt") || frontier_build(bin+L"\\BUILD.txt"))
+            return RadioHost::incomplete;
+        return RadioHost::standalone;
+    }
+    auto dir=[](const std::wstring& path){
+        const auto a=GetFileAttributesW(path.c_str());
+        return a!=INVALID_FILE_ATTRIBUTES && (a&FILE_ATTRIBUTE_DIRECTORY);
+    };
+    if(!(attrs&FILE_ATTRIBUTE_DIRECTORY) || !dir(host+L"\\profiles") ||
+       !dir(host+L"\\gta6-custom-radio"))return RadioHost::incomplete;
+    return RadioHost::integrated;
+}
 } // namespace
 
 
@@ -2487,15 +2546,38 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     if (const auto status = api.check(); status != VISE_OK) return status;
     if (const auto status = vise::fill_info(info, "gta6-custom-radio", "1.6.2", "based on GTA6-FM by mastersword64"); status != VISE_OK)
         return status;
-    g_host = api;
-
     const std::wstring mdir = module_dir();
-    const std::wstring dir = mdir + L"\\gta6-custom-radio";
+    wchar_t exe[4096]{};
+    const auto n=GetModuleFileNameW(nullptr,exe,DWORD(std::size(exe)));
+    if(!n || n>=std::size(exe))return VISE_OK;
+    const std::wstring executable(exe,n);
+    const auto bin=executable.substr(0,executable.find_last_of(L"\\/"));
+    auto data_root=mdir;
+    const auto layout=radio_host_layout(bin);
+    if(layout==RadioHost::incomplete){
+        api.log(VISE_LOG_WARN,"Custom Radio idle: incomplete Frontier script host. Repair the runner before using the radio.");
+        return VISE_OK;
+    }
+    if(layout==RadioHost::integrated){
+        const auto root=bin.substr(0,bin.find_last_of(L"\\/"));
+        auto path=WheelBindings::env(L"BBC_MODS_INI");
+        if(path.empty())path=root+L"\\mods.ini";
+        std::string ini;
+        const auto host_path=bin+L"\\script-host";
+        if(_wcsicmp(mdir.c_str(),(host_path+L"\\plugins").c_str()) ||
+           !read_text(path,ini) || !integrated_radio_off(ini) || !WheelBindings::env(L"GTA6CR_HOME").empty()){
+            api.log(VISE_LOG_WARN,"Custom Radio idle: integrated host requires its plugins folder and built-in radio off.");
+            return VISE_OK;
+        }
+        data_root=host_path;
+    }
+    g_host = api;
+    const std::wstring dir = data_root + L"\\gta6-custom-radio";
     g_dir = dir;
     // An older install (GTA6-FM for VISE) used plugins\\gta6-fm: take its settings and music over.
     const std::wstring old_dir = mdir + L"\\gta6-fm";
     bool migrated = false;
-    if (GetFileAttributesW(dir.c_str()) == INVALID_FILE_ATTRIBUTES &&
+    if (data_root == mdir && GetFileAttributesW(dir.c_str()) == INVALID_FILE_ATTRIBUTES &&
         (GetFileAttributesW(old_dir.c_str()) & FILE_ATTRIBUTE_DIRECTORY) &&
         GetFileAttributesW(old_dir.c_str()) != INVALID_FILE_ATTRIBUTES)
         migrated = MoveFileW(old_dir.c_str(), dir.c_str()) != 0;
@@ -2515,6 +2597,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     }
     g_cfg = load_config(dir + L"\\radio.ini");
     volume_saves={};
+    setup_radio_menu();
     fm::wheel_set_icon_slot(g_cfg.station_icon);
     // Game sound: the copied station keeps its songs, so the game streams them on Custom; their
     // decoded sound is then replaced with yours (game_audio.cpp). Without it, the copy stays silent.
@@ -2695,10 +2778,11 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         g_tick_registered = true;
         // The wheel-open prompt is also an input signal when station text is borrowed.
         if (g_cfg.wheel_mode) fm::text_hook_install(&logf,kTemplateLabel);
+        fm::pause_row::install(&logf,g_menu.act);
         logf("custom-radio: ready. %s", g_cfg.wheel_mode ? "Pick Custom on the radio wheel in a vehicle."
                                    : g_cfg.radio_off_mode ? "Set the radio wheel to OFF in a vehicle to hear Custom."
                                    : (g_cfg.key_toggle || g_cfg.pad_toggle) ? "In a vehicle use your assigned toggle."
-                                   : "Hotkey mode: assign key_toggle or pad_toggle in radio.ini first.");
+                                   : "Hotkey mode: assign Toggle Custom Radio in Settings first.");
     }
     flush_log_to_host();
     return VISE_OK;
@@ -2709,7 +2793,9 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     if (g_host.get() != host) return;
     if (g_tick_registered) g_host.unregister_tick(g_tick);
     g_tick_registered = false;
+    native_panel.close();
     volume_saves.flush(GetTickCount64(),true);
+    fm::pause_row::shutdown();
     if (g_muted_veh.valid()) {
         const vise::game::NativeInvoker inv(g_host);
         set_vehicle_radio_volume(inv, g_muted_veh, 1.0f);

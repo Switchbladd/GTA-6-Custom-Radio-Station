@@ -39,7 +39,7 @@ It runs on **VISE** by letilav0: https://github.com/letilav0/VISE
 
 - GTA VI **1.0.2.1** on a PC runner that VISE supports (Larp / CNF-Larp, LARPSLOP, VIctory,
   ReVIctory, Vesper)
-- **VISE** installed: `xinput1_4.dll`, `vise_core.dll` and a `plugins` folder next to your runner `.exe`
+- For standalone runners, **VISE** installed: `xinput1_4.dll`, `vise_core.dll` and a `plugins` folder next to your runner `.exe`
 
 ## Install
 
@@ -51,19 +51,21 @@ It runs on **VISE** by letilav0: https://github.com/letilav0/VISE
 3. Pick your runner folder from the list it finds, paste or drag it in, or press **B** to browse. The root
    folder is fine too (for example `Larp\`): the installer finds `bin\` by itself.
 
-The installer then:
+For a standalone runner the installer then:
 
 - installs or updates **VISE** to its latest version, by running VISE's own installer;
 - turns on VISE's overlay (`enable_overlay = true` in `vise.ini`), so the song bar shows in the game and in clips;
-- installs or updates **GTA6 Custom Radio** from its latest release. Your `radio.ini`, YouTube links, music,
+- installs **GTA6 Custom Radio** from the extracted ZIP, or the latest release if run separately. Your `radio.ini`, YouTube links, music,
   logo and YouTube cache are kept;
-- on Larp, offers to turn off `vise-mnk.asi` (see [Troubleshooting](#troubleshooting)).
+- on Larp and Vodka, offers to turn off `vise-mnk.asi` (see [Troubleshooting](#troubleshooting)).
 
-Run it again any time to update both. **[2] Uninstall** removes the mod and asks before deleting your music
+Use a fresh ZIP or the standalone installer to update. **[2] Uninstall** removes the mod and asks before deleting your music
 and settings; VISE stays. You can also drag your runner folder onto the installer, or run
 `Install-GTA6-Custom-Radio.cmd /install "<runner folder>"` without any questions.
 
 ### By hand
+
+Use the installer instead on an integrated script host such as Frontier. See [runner compatibility](#windows-runner-compatibility).
 
 1. Download `GTA6-Custom-Radio.zip` from the [releases](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/releases/latest) and unzip it.
    You also need [VISE](https://github.com/letilav0/VISE/releases/latest) in your runner folder.
@@ -83,8 +85,9 @@ and settings; VISE stays. You can also drag your runner folder onto the installe
 4. Start the game, get in a car, open the radio wheel and pick the new station.
 
 **Updating:** replace `gta6-custom-radio.asi` and copy `custom-index.lsix` and `dj-index.lsix` into
-`plugins\gta6-custom-radio\`. Keep your own `radio.ini`;
-settings added in newer versions are appended to your `radio.ini` automatically.
+`plugins\gta6-custom-radio\`. Copy the `fonts` folder. Keep any personal theme files in place.
+Keep your own `radio.ini`;
+settings added in newer versions are appended to your `radio.ini` automatically. The native pause menu needs no separate helper.
 
 **Coming from the earlier test version (`gta6-fm.asi`):** delete `plugins\gta6-fm.asi`. The first
 time the game starts, your `plugins\gta6-fm` folder (settings and music) is moved to
@@ -120,8 +123,7 @@ ViceMods users use this folder instead.
 ## How to use
 
 - **Pick Custom on the radio wheel** in any car to hear your music. Pick another station to switch back.
-- Custom **pauses** when you pause the game or switch away from the game window, and resumes where
-  it left off.
+- Custom **pauses** with the game. To also pause when switching apps, enable **Pause when unfocused**.
 - **Getting out of the car:** the music stays on while the car's radio does, like the game's radio
   (the game turns the radio off when you get out normally; double-tap the exit button to leave the
   engine and radio running).
@@ -134,8 +136,59 @@ ViceMods users use this folder instead.
 - After you **load a save**, the game usually puts your car back on Custom by itself. If it doesn't,
   pick Custom on the wheel again.
 
-Copy the fonts folder when updating the plugin. Optional personal themes stay in radio-menu-theme.
-Volume changes save automatically. The last source is remembered by identity, not just its name.
+### In-game radio settings
+
+Open Pause → Custom Radio Settings, directly below Settings (or the [compatibility panel](#windows-runner-compatibility) if the runner owns this screen). Use the game's on-screen
+prompts to navigate. Restore default resets one option immediately. Restore all resets only the current tab.
+If a changed setting conflicts with an external edit, the entire reset is cancelled.
+The keyboard and controller bindings in Controls are for playback, not for opening the menu.
+
+- Sources → Library has Local Files and YouTube Links. Local Files lists playable tracks, lets you open
+  the music folder, and confirms moves into the recoverable removed-music folder. A YouTube link
+  shows Checking, Ready, Failed, or
+  No free slot. Select a failed link to retry it. Removing a link keeps its cached audio. Share and watch
+  URLs for the same video count once; playlists stay separate. Direct edits to youtube.txt still work.
+- The Advanced tab groups less-used options by category. The YouTube cache offers presets and exact entry.
+- Switches, inline sliders and selected options save automatically. Use Save for text, custom numbers and
+  recorded shortcuts. Opening Settings does not rewrite your profile.
+- Type or paste a station name. Backspace deletes, Enter saves, Esc cancels. To rebind a control, select Change key or
+  Change button, press the new shortcut, then Save. Controls groups wheel actions and keyboard
+  shortcuts separately. Only the seek keys need the radio wheel or speaker screen. Other controller bindings are
+  in Advanced. Button prompt style is in Appearance. Wheel and shortcut volumes save automatically.
+
+Game audio is the default. Fallback audio controls (including legacy activation overrides, muting, range
+and simulated spatial sound) remain available only in `radio.ini`. The menu does not change your existing
+values when it opens. The game handles opening and closing the native settings screen.
+
+Highlight a setting to read its description. See the [settings reference](SETTINGS.md) for
+all settings, including `radio.ini`-only options.
+
+See [the full menu guide](docs/pause-row.md) for editing, reset and source controls.
+The HUD uses the included Barlow fonts and built-in keyboard, PlayStation and Xbox button
+shapes. No game fonts or button images are distributed. To use your own optional theme,
+put body.ttf and heading.ttf under plugins/gta6-custom-radio/radio-menu-theme/ and individual
+PNG files under its prompts/ folder. See [the prompt names](src/menu_prompts.hpp). Existing
+personal files are preserved; missing artwork falls back to the built-in shapes.
+Fonts are loaded only for the game, not installed in Windows.
+
+### Windows runner compatibility
+
+- An integrated script host (Frontier) already includes a radio. Turn **Custom Radio**
+  off in the launcher before installing the external build. The installer uses
+  `bin/script-host/plugins` and keeps the existing `bin/script-host/gta6-custom-radio`
+  profile. If either host folder is missing, repair Frontier first. Select the
+  runner folder, not `script-host`. Setup stops on incomplete layouts rather
+  than installing a second host. Do not enable both radios. To switch back,
+  uninstall the external plugin first. Linked music folders allow listening,
+  but the in-game removal action intentionally refuses linked paths.
+- If another provider owns the game's settings screen, use the **Custom Radio Settings**
+  button at the lower left while paused. This Windows compatibility panel uses
+  the same settings model, but not the game's widgets. See [menu controls](docs/pause-row.md).
+- On Nerr, review the existing XInput loader before agreeing to a replacement.
+  The installer stops rather than silently replacing it. On Vodka, avoid two
+  keyboard mappers. The wheel also reads `bindings.ini`, configured runner
+  paths and Native TrueKeys' vehicle radio layer. Remaps refresh within a second.
+- The supported game revision is 1.0.2.1. Runner combinations still need in-game checks.
 
 ### Controls (defaults)
 
@@ -162,11 +215,14 @@ RT / LT = R2 / L2, View = Create, Menu = Options. The controls box and the scrub
 the controller you use (`button_names` in `radio.ini`).
 
 **Seeking:** with the Custom radio wheel or speaker screen open, press **R2 / RT** to fast-forward or **L2 / LT**
-to rewind. A light press moves one second; a full press uses scrub_step_seconds (default five seconds). Hold to repeat. Release the accelerator or brake first.
+to rewind. A light press moves one second; a full press uses **Controls > Controller - Radio wheel >
+Seek step** (default five seconds). Hold to repeat. Release the accelerator or brake first.
 On the same wheel, hold U to rewind or O to seek forward in one-second steps.
 
 With the car radio wheel open on Custom, tap D-pad Up for the next song or Down for the
-previous one. Keyboard End and Home still skip songs on Custom.
+previous one. Set these under Controls > Controller - Radio wheel without including the wheel opener.
+Advanced > Controller - Anytime holds the optional song, volume and source shortcuts
+that work with the wheel closed. Keyboard End and Home still skip songs on Custom.
 
 On a supported speaker screen, Custom also accepts the wheel's next/previous song, volume and next-source buttons. Seeking works there too, except on live streams. The legend shows assigned shortcuts, including previous source when multiple sources are available.
 
@@ -179,6 +235,9 @@ turns it down, 5 at a time (hold to keep going). It works on every station:
 
 Volume uses Y / B because **A** on the radio wheel is the game's own "Turn Off" button. Both levels save automatically.
 The optional anytime volume shortcuts always adjust Custom, even when the wheel is closed.
+
+The last source is remembered by identity, even when the list changes. A library that finishes
+loading later won't replace a newer manual choice. Restoring a source does not launch Spotify.
 
 **Music sources:** Custom can play from several sources: **Local Music** (your files), **Spotify**, **Plex**,
 and one source for each YouTube link. With the radio wheel open on Custom, press **X** to go to the
@@ -422,7 +481,7 @@ for now. Cars and places that are set to one fixed station never switch to Custo
 
 ## Settings (`plugins\gta6-custom-radio\radio.ini`)
 
-Changes made directly in the INI are read at startup. The logo filename is INI-only. Lines starting
+Changes made directly in the INI are read at startup. The logo filename is INI-only. Switching apps leaves the menu and any unsaved text where you left them. Lines starting
 with `;` are comments.
 
 ### General
@@ -617,7 +676,9 @@ The plugin is a VISE C++ plugin built with CMake and MSVC (Windows, x64). The Gi
 `.github/workflows/build.yml` builds it on every push. When `VERSION` changes on `main`, it publishes a release (`v` + VERSION)
 with the zip. A commit message containing `[republish]` replaces the release of the current version.
 
-To build locally (Visual Studio 2022, CMake 3.24+):
+To build locally, install Visual Studio 2022 with C++ and the Windows SDK, CMake 3.24+
+and current stable Rust with Cargo (x86_64-pc-windows-msvc). CMake builds the native menu
+adapter with the checked-in Cargo.lock. The first build needs access to the Rust dependencies.
 
 ```
 git clone https://github.com/letilav0/VISE vise-sdk-src
@@ -631,7 +692,11 @@ The plugin ends up in `build\modules\Release\gta6-custom-radio.asi`.
 | :--- | :--- |
 | `src/` | The plugin: music player, radio-wheel station, text and audio-data hooks, settings. M4A, AAC and WMA are decoded by Windows' own Media Foundation (`mf_audio.cpp`) |
 | `third_party/` | dr_mp3, dr_flac, dr_wav (David Reid) and stb_vorbis (Sean Barrett), public domain / MIT-0, as shipped with GTA6-FM |
+| `third_party/radio-native/` | Native Settings adapter ([notice](third_party/radio-native/NOTICE.md), [GPL-3.0-or-later](third_party/radio-native/LICENSE)) |
+| `third_party/minhook/` | MinHook ([license](third_party/minhook/LICENSE.txt)) |
 | `package/` | The files that go into the release zip next to the built plugin |
 | [`tools/`](tools/README.md) | Release data generators; not needed to build or install the plugin |
 
 The original GTA6-FM is provided as-is for educational and personal use.
+
+The optional desktop test helper is not needed for the native pause menu.

@@ -5,7 +5,7 @@ GTA6 CUSTOM RADIO
 Your own radio station on GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
 
 GTA6 Custom Radio adds a Custom station to the radio wheel. On it you can play your own music
-(MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), YouTube / YouTube Music playlists, or Spotify (desktop app or web player)
+(MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), YouTube / YouTube Music playlists, Plex, or Spotify (desktop app or web player)
 while you drive. Custom has its own name on the wheel. By default it uses the game's own
 sound engine, so it sounds like a car radio, and speakers in the world can play it too.
 
@@ -25,22 +25,41 @@ REQUIREMENTS
 
 - GTA VI 1.0.2.1 on a PC runner that VISE supports (Larp / CNF-Larp, LARPSLOP, VIctory,
   ReVIctory, Vesper)
-- VISE installed: xinput1_4.dll, vise_core.dll and a plugins folder next to your runner .exe
+- For standalone runners, VISE installed: xinput1_4.dll, vise_core.dll and a plugins folder next to your runner .exe
 
 INSTALL
 -------
 
 With the installer (easiest):
 
+    The installer in an extracted ZIP installs that build. The standalone installer
+    downloads the latest release. The HUD uses Barlow fonts and built-in button
+    shapes for keyboard, PlayStation and Xbox. A personal theme is optional.
+
+    Integrated host (Frontier): switch off the built-in Custom Radio in the launcher
+    before installing. Leave the integrated host on. Do not add a second VISE.
+    Select the runner folder, not script-host. If setup reports missing host
+    folders, repair Frontier and retry. Do not create empty replacement folders.
+    The plugin goes into bin\script-host\plugins; music and settings stay under
+    bin\script-host\gta6-custom-radio. Uninstall the external copy before switching
+    the built-in radio on again. Linked music folders cannot be edited in-game.
+
+    If the runner owns the settings screen, pause and click Custom Radio Settings
+    at the lower left. Use the list, +/-, Select and Back in the Windows panel.
+    This is a mouse-friendly alternative to the native pause entry.
+
+    Nerr: check the XInput loader warning. Vodka: only use one keyboard mapper.
+    Wheel controls follow controls.ini, bindings.ini or the TrueKeys vehicle layer.
+
     1. Close the game and double-click Install-GTA6-Custom-Radio.cmd (in this zip, or from the
        releases page). Choose [1] Install / Update.
     2. Pick your runner folder from the list, paste or drag it in, or press B to browse. The root
        folder is fine too (for example Larp\): the installer finds bin\ by itself.
 
-    It installs or updates VISE to its latest version (with VISE's own installer), turns on VISE's
+    On standalone hosts it installs or updates VISE to its latest version (with VISE's own installer), turns on VISE's
     overlay, and installs or updates this mod. Your radio.ini, YouTube links, music, logo and
     YouTube cache are kept. On Larp it offers to turn off vise-mnk.asi (see TROUBLESHOOTING).
-    Run it again any time to update both. [2] Uninstall removes the mod and asks before deleting
+    Use a newer ZIP or the standalone installer to update. [2] Uninstall removes the mod and asks before deleting
     your music and settings; VISE stays.
 
 By hand (VISE must already be in your runner folder):
@@ -59,8 +78,9 @@ By hand (VISE must already be in your runner folder):
 3. Start the game, get in a car, open the radio wheel and pick the new station.
 
 Updating: replace gta6-custom-radio.asi and copy custom-index.lsix and dj-index.lsix
-to plugins\gta6-custom-radio\ next to radio.ini. Keep your settings, music and YouTube links.
-New settings are appended to your radio.ini automatically.
+to plugins\gta6-custom-radio\ next to radio.ini. Copy the fonts folder and keep your
+optional radio-menu-theme folder in place. Keep your settings, music and YouTube links.
+New settings are appended to your radio.ini automatically. The native pause menu needs no separate helper.
 
 Coming from the earlier test version (gta6-fm.asi): delete plugins\gta6-fm.asi. The first
 time the game starts, your plugins\gta6-fm folder (settings and music) is moved to
@@ -94,7 +114,7 @@ HOW TO USE
 ----------
 
 - Pick Custom on the radio wheel in any car to hear your music. Pick another station to switch back.
-- Custom pauses when you pause the game or switch away from the game window, and resumes where
+- Custom pauses when you pause the game (or switch away if Pause when unfocused is on), and resumes where
   it left off.
 - Custom stays on while the car's radio does. If a normal exit turns the radio off, double-tap
   the exit button to leave the engine and radio running.
@@ -104,7 +124,30 @@ HOW TO USE
 - After you load a save, the game usually puts your car back on Custom by itself. If it doesn't,
   pick Custom on the wheel again.
 
-Copy the fonts folder when updating the plugin. Optional personal themes stay in radio-menu-theme.
+In-game radio settings
+~~~~~~~~~~~~~~~~~~~~~~
+
+Open Pause → Custom Radio Settings, directly below Settings. Use the game's on-screen
+prompts to navigate. Restore default resets one option immediately. Restore all resets only the current tab.
+If a changed setting conflicts with an external edit, the entire reset is cancelled.
+The keyboard and controller bindings in Controls are for playback, not for opening the menu.
+
+- Sources → Library has Local Files and YouTube Links. Local Files lists playable tracks, lets you open
+  the music folder, and confirms moves into the recoverable removed-music folder. A YouTube link
+  shows Checking, Ready, Failed, or
+  No free slot. Select a failed link to retry it. Removing a link keeps its cached audio. Share and watch
+  URLs for the same video count once; playlists stay separate. Direct edits to youtube.txt still work.
+- The Advanced tab groups less-used options by category. The YouTube cache offers presets and exact entry.
+- Switches, inline sliders and selected options save automatically. Use Save for text, custom numbers and
+  recorded shortcuts. Opening Settings does not rewrite your profile.
+- Type or paste a station name. Backspace deletes, Enter saves, Esc cancels. To rebind a control, select Change key or
+  Change button, press the new shortcut, then Save. Controls groups wheel actions and keyboard
+  shortcuts separately. Only the seek keys need the wheel. Other controller bindings are
+  in Advanced. Button prompt style is in Appearance. Wheel and shortcut volumes save automatically.
+
+Game audio is the default; fallback and legacy activation controls are available only in radio.ini.
+The menu does not change your existing values when it opens. An unmodified upstream release does
+not include this menu.
 
 Controls (defaults)
 ~~~~~~~~~~~~~~~~~~~
@@ -128,11 +171,14 @@ or DS4Windows. In the table above, RB/LB = R1/L1, A/B/X/Y = Cross/Circle/Square/
 and RT/LT = R2/L2. On-screen prompts follow your controller (see button_names).
 
 Seeking: with the Custom radio wheel or speaker screen open, press R2 / RT to fast-forward or L2 / LT to
-rewind. A light press moves one second; a full press uses scrub_step_seconds (default five seconds). Hold to repeat. Release the accelerator or brake first.
+rewind. A light press moves one second; a full press uses Controls > Controller - Radio wheel >
+Seek step (default five seconds). Hold to repeat. Release the accelerator or brake first.
 On the same wheel, hold U to rewind or O to seek forward in one-second steps.
 
 With the car radio wheel open on Custom, tap D-pad Up for the next song or Down for the
-previous one. Keyboard End and Home still skip songs on Custom.
+previous one. Set these under Controls > Controller - Radio wheel without including the wheel opener.
+Advanced > Controller - Anytime holds the optional song, volume and source shortcuts
+that work with the wheel closed. Keyboard End and Home still skip songs on Custom.
 
 Volume on the radio wheel: while the radio wheel is open, Y turns the volume up and B turns it
 down, 5 at a time (hold to keep going). It works on every station:
@@ -391,7 +437,8 @@ station for now. Cars and places that are set to one fixed station never switch 
 SETTINGS (PLUGINS\GTA6-CUSTOM-RADIO\RADIO.INI)
 ------------------------------------
 
-Direct INI changes are read at startup. Lines starting with ; are comments.
+Direct INI edits are read at startup. The logo filename is INI-only. Switching apps keeps your menu page and unsaved text. Lines starting
+with ; are comments.
 
 General
 ~~~~~~~
