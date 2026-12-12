@@ -86,9 +86,32 @@ try {
     }
     Write-Output 'PASS standalone: pre-font install and update, custom files preserved, damaged modern builds rejected'
 
-    # Release ZIPs must work without personal artwork or proprietary fonts.
+    # Ship only the two HUD fonts and the prompts, not backups or unrelated artwork.
     $themeSource = Join-Path $package "plugins\$DATA_NAME\radio-menu-theme"
-    if (Test-Path -LiteralPath $themeSource) { throw 'Personal theme included in release' }
+    $assets = @('body.ttf','heading.ttf')
+    foreach ($key in 'kbd-end','kbd-f2','kbd-f8','kbd-home','kbd-pgdn','kbd-pgup',
+                     'keys-enter','keys-esc','keys-rmb','keys-tab','keys-wasd') {
+        $assets += "prompts\$key.png"
+    }
+    foreach ($pad in 'ps','xbox') {
+        foreach ($button in 'a','b','down','dpad','lb','left','ls','menu','rb','right','rs','up','view','x','y') {
+            $assets += "prompts\$pad-$button.png"
+        }
+    }
+    if (@(Get-ChildItem -LiteralPath $themeSource -File -Recurse -Force).Count -ne $assets.Count) {
+        throw 'Unexpected HUD theme contents'
+    }
+    function Assert-Theme([string]$folder, [string[]]$overrides = @()) {
+        foreach ($asset in $assets) {
+            $source = Join-Path $themeSource $asset
+            if (!(Get-Item -LiteralPath $source).Length) { throw "Empty HUD asset: $asset" }
+            if ($asset -in $overrides) { continue }
+            $dest = Join-Path $folder "radio-menu-theme\$asset"
+            if ((Get-FileHash -LiteralPath $source).Hash -ne (Get-FileHash -LiteralPath $dest).Hash) {
+                throw "Missing or changed HUD asset: $asset"
+            }
+        }
+    }
     function Assert-Fallback([string]$folder) {
         foreach ($font in 'Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf','barlow-OFL.txt') {
             $dest = Join-Path $folder "fonts\$font"
@@ -109,7 +132,9 @@ try {
         if (!(Get-Item -LiteralPath (Join-Path $data $f)).Length) { throw "Missing or empty: $f" }
     }
     Assert-Fallback $data
-    New-Item -ItemType Directory -Path "$data\radio-menu-theme\prompts" -Force | Out-Null
+    Assert-Theme $data
+    # An update must fill gaps without replacing a custom font, icon or profile.
+    Remove-Item -LiteralPath "$data\radio-menu-theme\heading.ttf","$data\radio-menu-theme\prompts\xbox-a.png"
     $mine = @('radio-menu-theme\body.ttf','radio-menu-theme\prompts\ps-x.png','radio.ini','youtube.txt','plex.txt','logo.png','music\sample.mp3')
     foreach ($f in $mine) { Set-Content -LiteralPath (Join-Path $data $f) -NoNewline -Value "keep $f" }
     Copy-ModFiles $package $target
@@ -117,26 +142,15 @@ try {
         if ((Get-Content -LiteralPath (Join-Path $data $f) -Raw) -cne "keep $f") { throw "Overwritten: $f" }
     }
     Assert-Fallback $data
-    # Simulate an optional, user-supplied theme with inert fixtures.
-    New-Item -ItemType Directory -Path "$themeSource\prompts" -Force | Out-Null
-    try {
-        foreach ($name in 'body.ttf','heading.ttf','prompts\ps-x.png','prompts\xbox-a.png') {
-            Set-Content -LiteralPath (Join-Path $themeSource $name) -Value 'fixture' -NoNewline
-        }
-        Copy-ModFiles $package $target
-        foreach ($name in 'heading.ttf','prompts\xbox-a.png') {
-            if ((Get-Content -LiteralPath "$data\radio-menu-theme\$name" -Raw) -cne 'fixture') {
-                throw "Optional theme failed: $name"
-            }
-        }
-        foreach ($f in $mine) {
-            if ((Get-Content -LiteralPath (Join-Path $data $f) -Raw) -cne "keep $f") { throw "Overwritten: $f" }
-        }
-    } finally {
-        Rename-Item -LiteralPath $themeSource -NewName 'fixture-only'
-    }
+    Assert-Theme $data @('body.ttf','prompts\ps-x.png')
     Write-Output 'PASS installer: candidate ZIP, fonts and profile-preserving update'
-    Write-Output 'PASS theme: clean Barlow install, optional overrides, personal files preserved'
+    # A package without a theme still installs its Barlow fallbacks.
+    Rename-Item -LiteralPath $themeSource -NewName 'theme-disabled'
+    $plain = Join-Path $root 'fallback'
+    Copy-ModFiles $package $plain
+    Assert-Fallback "$plain\plugins\$DATA_NAME"
+    if (Test-Path -LiteralPath "$plain\plugins\$DATA_NAME\radio-menu-theme") { throw 'Unexpected theme' }
+    Write-Output 'PASS theme: two fonts, 41 prompts, repair, personal overrides and Barlow fallback'
 } finally {
     if ((Split-Path -Leaf $root) -match '^radio-payload-[0-9a-f]{32}$' -and
         (Split-Path -Parent $root) -eq [IO.Path]::GetTempPath().TrimEnd('\')) {

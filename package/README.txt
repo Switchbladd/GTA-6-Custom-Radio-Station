@@ -104,7 +104,10 @@ HOW TO USE
 - After you load a save, the game usually puts your car back on Custom by itself. If it doesn't,
   pick Custom on the wheel again.
 
-Copy the fonts folder when updating the plugin. Optional personal themes stay in radio-menu-theme.
+The HUD includes two fonts with Cyrillic support and 41 keyboard, mouse, PlayStation and Xbox icons.
+For manual updates, copy the fonts and radio-menu-theme folders into the plugin's data folder.
+Keep your own theme files. The installer fills gaps without replacing them. If the theme is
+unavailable, the HUD uses Barlow fonts and built-in button shapes.
 
 Controls (defaults)
 ~~~~~~~~~~~~~~~~~~~
