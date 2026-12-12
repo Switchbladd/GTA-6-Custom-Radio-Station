@@ -112,5 +112,66 @@ int wmain(int argc,wchar_t** argv) {
     REQUIRE(!save_option(*fm::menu::field("volume"),"85","80").empty());
     REQUIRE(get(path)==bom+"volume=85oops\r\n");
     std::cout<<"PASS mixer ownership, independent volumes, restart, debounce, conflict, retry, shutdown and numeric values.\n";
+    g_state_path=(root/L"state.ini").wstring();
+    fm::SpotifySelection policy;
+    policy.preferences("auto",true);
+    auto word=policy.select(1);
+    REQUIRE(!policy.should_launch(word,false,false) && policy.should_launch(word,true,false));
+    REQUIRE(!policy.should_launch(word,true,true));
+    policy.select(0);policy.preferences("browser",true);
+    REQUIRE(!policy.should_launch(policy.select(1),true,false));
+    policy.select(0);policy.preferences("app",false);
+    REQUIRE(!policy.should_launch(policy.select(1),true,false));
+
+    const std::string first=youtube_id("https://youtu.be/12345678901");
+    const std::string second=youtube_id("https://youtu.be/12345678902");
+    REQUIRE(first!=second && first==youtube_id("https://www.youtube.com/watch?v=12345678901"));
+    std::vector<fm::Station> lists{{L"Mix","one",true},{L"Mix","two",true}};
+    source_ids[0]=first; source_ids[1]=second;
+    g_saved_source="Mix";g_saved_station=0;g_saved_id.clear();
+    REQUIRE(initial_source(lists,false)==0);
+    g_saved_id=first;
+    save_state();
+    g_saved_id.clear();load_state();
+    std::swap(source_ids[0],source_ids[1]);
+    lists[1].name=L"New name";
+    REQUIRE(initial_source(lists,false)==1);
+    plex_scope="plex:server:";
+    g_saved_id=plex_id("42");
+    REQUIRE(initial_source(lists,true)==0 && pending_source==g_saved_id);
+    g_engine.start(&logf,{{L"Local Music",""},{L"Playlist","plex:mix",true},{L"Spotify","",false,1}}, {}, false, 35, 0);
+    source_ids[0]="local";source_ids[2]="spotify";
+    source_arrived(1,plex_id("41"));
+    REQUIRE(g_engine.station_index()==0);
+    source_arrived(1,plex_id("42"));
+    REQUIRE(g_engine.station_index()==1 && pending_source.empty());
+    pending_source=plex_id("44");
+    REQUIRE(g_engine.select_station(0));
+    remember_source();
+    source_arrived(1,plex_id("44"));
+    REQUIRE(g_engine.station_index()==0 && g_saved_id=="local");
+    REQUIRE(g_engine.select_station(2) && !g_engine.media_requested(2));
+    g_engine.request_media();
+    REQUIRE(g_engine.media_requested(2));
+    g_engine.prev_station();
+    g_engine.next_station();
+    REQUIRE(!g_engine.media_requested(2));
+    g_engine.stop();
+
+    // If the saved library is gone, Spotify may be the only remaining
+    // source: no Next Source button can resolve the pending selection.
+    std::vector<fm::Station> only{{L"Spotify","",false,1}};
+    source_ids[0]="spotify";
+    g_saved_id="local";
+    const int start=initial_source(only,false);
+    REQUIRE(start==0 && pending_source=="local");
+    g_engine.start(&logf,only,{},false,35,start);
+    request_selected_player(false);
+    REQUIRE(!g_engine.media_requested(0) && pending_source=="local");
+    request_selected_player(true);
+    REQUIRE(g_engine.media_requested(0) && pending_source.empty() && g_saved_id=="spotify");
+    REQUIRE(get(root/L"state.ini").find("custom_source_id=spotify")!=std::string::npos);
+    g_engine.stop();
+    std::cout<<"PASS source identities, player intent, delayed libraries and source recall.\n";
     return 0;
 }

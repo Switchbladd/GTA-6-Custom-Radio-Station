@@ -273,9 +273,10 @@ Windows process loopback support (documented minimum build 20348). The app's dir
 turned down during capture. Automatic leveling and spotify_boost adjust the in-game level.
 Use game_sound=0 for direct playback if capture is unavailable or you're using the web player.
 
-Starting the game no longer pauses Spotify just because it was the last source. A pause you
-make in Spotify while Custom is playing is respected. The mod restores the old mixer volume
-and mute state on leaving, unless you have changed them yourself.
+Restoring a source at startup does not by itself open Spotify or change its mixer volume.
+Tune Custom or select Spotify to play. If the game loaded with Custom already tuned, switch
+away and back. When you leave the source or exit normally, the mod restores the old mixer
+volume and mute state, unless you have since changed them in Windows.
 
 - Web player: Windows sets volume per app, so with the web player Y / B and the fade change your
   whole browser's volume, not just the Spotify tab. Windows also only says which browser is

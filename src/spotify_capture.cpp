@@ -199,7 +199,7 @@ void run()
             else if (!IsWindow(game) && !closing) {
                 closing = true;
                 g_on = false;
-                spotify_set_active(0);
+                spotify_window_closed();
             }
         }
         if (closing) { if (client) close(); Sleep(50); continue; }
