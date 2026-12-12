@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Gta6CustomRadio LANGUAGES C CXX)
+project(Gta6CustomRadio LANGUAGES C CXX RC)
 
 # VISE SDK: installed package (CMAKE_PREFIX_PATH) or a VISE checkout (VISE_ROOT).
 set(VISE_ROOT "" CACHE PATH "Path to a VISE repository checkout")
@@ -22,6 +22,9 @@ if(MSVC)
 endif()
 
 add_library(gta6-custom-radio MODULE src/menu_settings.cpp src/plugin.cpp src/custom_logo.cpp src/radio_engine.cpp src/tags.cpp src/wheel_probe.cpp src/wheel_inject.cpp src/text_hook.cpp src/meta_hook.cpp src/song_hook.cpp src/overlay.cpp src/radio_volume_hook.cpp src/radio_objects.cpp src/game_audio.cpp src/ds_pad.cpp src/spotify_capture.cpp src/youtube.cpp src/plex.cpp src/spotify.cpp src/apple_uia.cpp src/world_mix.cpp src/loudness.cpp src/level.cpp src/mf_audio.cpp src/shell_tags.cpp)
+# Ship the station artwork inside the ASI, never over a user's logo.png.
+configure_file(src/custom_logo.rc.in custom_logo.rc @ONLY)
+target_sources(gta6-custom-radio PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/custom_logo.rc")
 target_link_libraries(gta6-custom-radio PRIVATE vise::sdk_cpp gta6fm_decoders winmm winhttp ole32 gdi32 user32 windowsapp windowscodecs oleaut32 d3d11 dxgi mfplat mfreadwrite mfuuid propsys shell32)
 target_compile_features(gta6-custom-radio PRIVATE cxx_std_20)
 target_compile_definitions(gta6-custom-radio PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)

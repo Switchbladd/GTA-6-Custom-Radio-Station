@@ -59,9 +59,12 @@ jobs:
           New-Item -ItemType Directory -Force dist/GTA6-Custom-Radio | Out-Null
           Copy-Item -Recurse package/* dist/GTA6-Custom-Radio/
           Copy-Item (Get-ChildItem -Recurse build/mod -Filter gta6-custom-radio.asi | Select-Object -First 1).FullName dist/GTA6-Custom-Radio/plugins/
+          Set-Content dist/GTA6-Custom-Radio/SOURCE.txt "https://github.com/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA"
+          Copy-Item VERSION dist/GTA6-Custom-Radio/
           Copy-Item installer/Install-GTA6-Custom-Radio.cmd dist/GTA6-Custom-Radio/
           Copy-Item installer/Install-GTA6-Custom-Radio.cmd dist/
           Compress-Archive -Path dist/GTA6-Custom-Radio -DestinationPath dist/GTA6-Custom-Radio.zip
+          ./tests/installer_payload.ps1 dist/GTA6-Custom-Radio.zip
           Get-ChildItem -Recurse dist | ForEach-Object FullName
 
       - uses: actions/upload-artifact@v4
@@ -137,7 +140,8 @@ jobs:
                   'plugins\gta6-custom-radio\custom-index.lsix','plugins\gta6-custom-radio\dj-index.lsix',
                   'plugins\gta6-custom-radio\radio.ini','plugins\gta6-custom-radio\youtube.txt',
                   'plugins\gta6-custom-radio\README.txt','plugins\gta6-custom-radio\.installed-version',
-                  'plugins\gta6-custom-radio\music'
+                  'plugins\gta6-custom-radio\fonts\Barlow-SemiBold.ttf','plugins\gta6-custom-radio\fonts\BarlowCondensed-Bold.ttf',
+                  'plugins\gta6-custom-radio\fonts\barlow-OFL.txt','plugins\gta6-custom-radio\music'
           foreach ($f in $must) { if (-not (Test-Path (Join-Path $bin $f))) { throw "missing after install: $f" } }
           if (-not (Select-String -Path (Join-Path $bin 'vise.ini') -Pattern '^\s*enable_overlay\s*=\s*true' -Quiet)) { throw 'vise.ini has no enable_overlay = true' }
           if (Get-ChildItem -Recurse $bin -Filter *.zip) { throw 'a zip was left in the runner folder' }

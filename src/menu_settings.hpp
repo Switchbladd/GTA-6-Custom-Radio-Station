@@ -7,6 +7,10 @@
 namespace fm::menu {
 enum class Tier { regular, advanced, ini };
 
+// Shared by the menu, the profile reader and the wheel input handlers.
+inline constexpr int max_seek_step_seconds = 20;
+inline constexpr int max_wheel_volume_step = 10;
+
 struct Field {
     std::string key, label, group, def, kind, choices;
     double low, high;
@@ -16,7 +20,10 @@ struct Field {
 };
 const std::vector<Field> &fields();
 const Field *field(const std::string &);
+std::string key_name(int vk);
+int key_code(const std::string &uppercase_token);
 bool valid(const Field &, const std::string &);
+std::string upper(std::string);
 std::map<std::string, std::string> values(const std::string &);
 std::string edited(const std::string &, const std::string &, const std::string &);
 std::string link_url(const std::string &);

@@ -1,3 +1,11 @@
+std::string key_label(int vk) {
+    if (!vk)
+        return "Off";
+    if (auto name=fm::menu::key_name(vk); !name.empty()) return name;
+    char s[10];
+    std::snprintf(s, sizeof s, "0x%02X", vk);
+    return s;
+}
 // The live levels change immediately. g_cfg retains the last saved values for
 // the file conflict check. Only the tick owns this queue.
 static constexpr const char* outside_edit="Volume changed outside the game.";

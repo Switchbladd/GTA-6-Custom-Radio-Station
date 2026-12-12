@@ -32,7 +32,67 @@ static std::string lower(std::string s) {
 static bool oneof(const std::string &s, const std::string &choices) {
     return !s.empty() && s.find('|') == s.npos && ("|" + choices + "|").find("|" + s + "|") != std::string::npos;
 }
+// The first spelling of a VK is the canonical capture/display token; later spellings are INI aliases.
+static constexpr struct { int vk; const char *token; } named_keys[]{
+    {VK_PRIOR,"PGUP"}, {VK_PRIOR,"PAGEUP"}, {VK_NEXT,"PGDN"}, {VK_NEXT,"PAGEDOWN"},
+    {VK_HOME,"HOME"}, {VK_END,"END"}, {VK_PAUSE,"PAUSE"}, {VK_INSERT,"INSERT"}, {VK_DELETE,"DELETE"},
+    {VK_ADD,"NUMPLUS"}, {VK_SUBTRACT,"NUMMINUS"}, {VK_OEM_4,"["}, {VK_OEM_6,"]"}, {VK_OEM_MINUS,"-"},
+    {VK_OEM_PLUS,"="}, {VK_OEM_COMMA,","}, {VK_OEM_PERIOD,"."}, {VK_RETURN,"ENTER"}, {VK_TAB,"TAB"},
+    {VK_ESCAPE,"ESC"}, {VK_SPACE,"SPACE"}, {VK_BACK,"BACKSPACE"}, {VK_LEFT,"LEFT"}, {VK_RIGHT,"RIGHT"},
+    {VK_UP,"UP"}, {VK_DOWN,"DOWN"}, {VK_SHIFT,"SHIFT"}, {VK_CONTROL,"CTRL"}, {VK_MENU,"ALT"},
+    {VK_LSHIFT,"LSHIFT"}, {VK_RSHIFT,"RSHIFT"}, {VK_LCONTROL,"LCTRL"}, {VK_RCONTROL,"RCTRL"},
+    {VK_LMENU,"LALT"}, {VK_RMENU,"RALT"}, {VK_CAPITAL,"CAPSLOCK"}, {VK_NUMLOCK,"NUMLOCK"},
+    {VK_SCROLL,"SCROLLLOCK"}, {VK_SNAPSHOT,"PRINTSCREEN"}
+};
+std::string key_name(int vk) {
+    if (vk>=VK_F1 && vk<=VK_F24) return "F"+std::to_string(vk-VK_F1+1);
+    if ((vk>='A' && vk<='Z') || (vk>='0' && vk<='9')) return std::string(1,(char)vk);
+    for (auto k:named_keys) if (k.vk==vk) return k.token;
+    return {};
+}
+int key_code(const std::string &s) { // uppercase INI token
+    if (s.size()==1 && ((s[0]>='A' && s[0]<='Z') || (s[0]>='0' && s[0]<='9'))) return s[0];
+    for (auto k:named_keys) if (s==k.token) return k.vk;
+    const bool hex=s.starts_with("0X") && s.size()>=3 && s.size()<=4;
+    if (!hex && (s.size()<2 || s[0]!='F' || s[1]=='0')) return 0;
+    unsigned n=0;
+    const auto end=s.data()+s.size();
+    auto [p,err]=std::from_chars(s.data()+(hex ? 2 : 1),end,n,hex ? 16 : 10);
+    if (err!=std::errc{} || p!=end || !n) return 0;
+    return hex ? (int)n : n<=24 ? VK_F1+(int)n-1 : 0;
+}
 bool valid(const Field &f, const std::string &v) {
+    if (v.size() > 1024 || std::any_of(v.begin(), v.end(), [](unsigned char c) { return c < 32 || c == 127; }) ||
+        v.find(" ;") != v.npos)
+        return false;
+    if (f.kind == "text")
+        return (f.key != "station_name" || v.find_first_not_of(" \t") != v.npos) &&
+               (f.key != "custom_logo" || (v.find_first_of("\\/:") == v.npos && v != ".." && v != "."));
+    if (f.kind == "bool")
+        return v == "0" || v == "1";
+    if (f.kind == "choice")
+        return oneof(lower(v), f.choices);
+    if (f.kind == "color") {
+        auto h = v.substr(!v.empty() && v[0] == '#');
+        return (h.size() == 6 || h.size() == 8) && h.find_first_not_of("0123456789abcdefABCDEF") == h.npos;
+    }
+    auto s = upper(v);
+    if (f.kind == "pad") {
+        if (s.empty())
+            return true;
+        size_t a = 0;
+        do {
+            auto b = s.find('+', a);
+            if (!oneof(s.substr(a, b == s.npos ? b : b - a), "RB|LB|A|B|X|Y|UP|DOWN|LEFT|RIGHT|BACK|START|LS|RS|CROSS|"
+                                                             "CIRCLE|SQUARE|TRIANGLE|L1|R1|CREATE|SHARE|OPTIONS|L3|R3"))
+                return false;
+            if (b == s.npos)
+                break;
+            a = b + 1;
+        } while (true);
+        return true;
+    }
+    if (f.kind == "key") return s.empty() || key_code(s)!=0;
     if (v.empty() || v.find_first_not_of(f.kind == "int" ? "-+0123456789" : "-+.0123456789") != v.npos)
         return false;
     char *end = nullptr;
