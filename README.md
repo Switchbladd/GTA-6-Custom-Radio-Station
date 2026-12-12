@@ -85,7 +85,7 @@ Use the installer instead on an integrated script host such as Frontier. See [ru
 4. Start the game, get in a car, open the radio wheel and pick the new station.
 
 **Updating:** replace `gta6-custom-radio.asi` and copy `custom-index.lsix` and `dj-index.lsix` into
-`plugins\gta6-custom-radio\`. Copy the `fonts` folder. Keep any personal theme files in place.
+`plugins\gta6-custom-radio\`. Copy both `fonts` and `radio-menu-theme`, keeping your own theme overrides.
 Keep your own `radio.ini`;
 settings added in newer versions are appended to your `radio.ini` automatically. The native pause menu needs no separate helper.
 
@@ -164,11 +164,11 @@ Highlight a setting to read its description. See the [settings reference](SETTIN
 all settings, including `radio.ini`-only options.
 
 See [the full menu guide](docs/pause-row.md) for editing, reset and source controls.
-The HUD uses the included Barlow fonts and built-in keyboard, PlayStation and Xbox button
-shapes. No game fonts or button images are distributed. To use your own optional theme,
-put body.ttf and heading.ttf under plugins/gta6-custom-radio/radio-menu-theme/ and individual
-PNG files under its prompts/ folder. See [the prompt names](src/menu_prompts.hpp). Existing
-personal files are preserved; missing artwork falls back to the built-in shapes.
+The HUD includes two fonts with Cyrillic support for **Now Playing** and 41 keyboard, mouse,
+PlayStation and Xbox icons. To customize the HUD, replace `body.ttf` or `heading.ttf` in
+`plugins/gta6-custom-radio/radio-menu-theme/` or individual PNGs in `prompts/`.
+See [the prompt names](src/menu_prompts.hpp). The installer fills in missing files without
+replacing your overrides. Barlow fonts and built-in button shapes remain as fallbacks.
 Fonts are loaded only for the game, not installed in Windows.
 
 ### Windows runner compatibility

@@ -33,8 +33,9 @@ INSTALL
 With the installer (easiest):
 
     The installer in an extracted ZIP installs that build. The standalone installer
-    downloads the latest release. The HUD uses Barlow fonts and built-in button
-    shapes for keyboard, PlayStation and Xbox. A personal theme is optional.
+    downloads the latest release. The HUD includes two fonts with Cyrillic support
+    and 41 keyboard, mouse, PlayStation and Xbox icons. The installer keeps your
+    theme overrides. Barlow fonts and built-in button shapes remain as fallbacks.
 
     Integrated host (Frontier): switch off the built-in Custom Radio in the launcher
     before installing. Leave the integrated host on. Do not add a second VISE.
@@ -78,8 +79,8 @@ By hand (VISE must already be in your runner folder):
 3. Start the game, get in a car, open the radio wheel and pick the new station.
 
 Updating: replace gta6-custom-radio.asi and copy custom-index.lsix and dj-index.lsix
-to plugins\gta6-custom-radio\ next to radio.ini. Copy the fonts folder and keep your
-optional radio-menu-theme folder in place. Keep your settings, music and YouTube links.
+to plugins\gta6-custom-radio\ next to radio.ini. Copy both the fonts and
+radio-menu-theme folders. Keep your own theme files, settings, music and YouTube links.
 New settings are appended to your radio.ini automatically. The native pause menu needs no separate helper.
 
 Coming from the earlier test version (gta6-fm.asi): delete plugins\gta6-fm.asi. The first
