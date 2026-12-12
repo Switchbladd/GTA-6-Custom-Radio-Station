@@ -36,6 +36,7 @@ static int check_menu_capture() {
         int locks = 0, restores = 0;
     } record;
     vise_host_api_v1 host{};
+    host.size = sizeof(host);
     host.ctx = &record;
     host.query_capability = [](void*, vise_str_view_t, int32_t* present) { *present = 1; return VISE_OK; };
     host.invoke_native = [](void* p, uint64_t hash, vise_native_ctx_v1* c) {
